@@ -719,92 +719,41 @@ function _feeNum(v, def){
     window.CURRENT_ACADEMY = ACADEMIES['shamali'];
     window.CURRENT_ACADEMY_KEY = 'shamali';
     window._pendingAcadKey = urlParam;
-    document.addEventListener('DOMContentLoaded', function(){
-      var el = document.getElementById('content');
-      if(el) el.innerHTML =
-        '<div style="padding:32px 20px;text-align:center;">'+
-        '<div style="font-size:48px;margin-bottom:16px;">🏫</div>'+
-        '<div style="font-size:16px;font-weight:900;margin-bottom:8px;">مرحباً بأكاديميتكم</div>'+
-        '<div style="font-size:12px;color:#64748b;margin-bottom:24px;">أدخل كلمة المرور للدخول</div>'+
-        '<input id="newAcadPass" type="password" placeholder="كلمة المرور" style="width:100%;max-width:280px;padding:12px;border:2px solid #e2e8f0;border-radius:10px;font-family:Cairo,sans-serif;font-size:16px;text-align:center;display:block;margin:0 auto 12px;">'+
-        '<button onclick="loginNewAcad(\''+urlParam+'\')" style="background:linear-gradient(135deg,#b81d22,#7a1015);color:#fff;border:none;border-radius:10px;padding:13px 32px;font-family:Cairo,sans-serif;font-size:15px;font-weight:900;cursor:pointer;width:100%;max-width:280px;">دخول</button>'+
-        '<div id="newAcadErr" style="display:none;color:#dc2626;font-size:12px;margin-top:10px;">❌ كلمة المرور غير صحيحة</div>'+
-        '</div>';
-    });
+    document.addEventListener('DOMContentLoaded', function(){ loadPublicAcademy(urlParam); });
   }
 })();
 
-function loginNewAcad(acadKey){
-  var pass = (document.getElementById('newAcadPass').value||'').trim();
-  var err  = document.getElementById('newAcadErr');
-  if(!pass){ err.style.display='block'; err.textContent='❌ أدخل كلمة المرور'; return; }
-  err.style.display='none';
+// رابط الأكاديمية عام لأولياء الأمور: يحمّل بياناتها غير السرية بلا كلمة مرور.
+// دخول الإدارة والمدربين يبقى بكلمة المرور من القائمة (يتحقق منها السكربت).
+function loadPublicAcademy(key, opts){
+  opts = opts || {};
   var el = document.getElementById('content');
-  el.innerHTML = '<div class="ldg"><span class="sp"></span> جارٍ التحقق...</div>';
-
-  _serverLogin(acadKey, pass, 'admin').then(function(res){
-    if(res === null){ showLoginErr('❌ تعذّر الاتصال بالخادم، حاول مرة أخرى'); return; }
-    if(!res.ok){ showLoginErr(res.msg); return; }
-    applyFound(res.profile || {}, [pass], []);
+  if(!opts.fromPicker && el) el.innerHTML = '<div class="ldg"><span class="sp"></span> جارٍ تحميل الأكاديمية...</div>';
+  function fail(msg, canRetry){
+    if(opts.fromPicker){ alert(msg); return; }
+    _publicAcadMsg(key, msg, canRetry);
+  }
+  return _gasPrivate({action:'academyPublic', key:key}).then(function(res){
+    if(res === null) return fail('❌ تعذّر الاتصال بالخادم، حاول مرة أخرى', true);
+    if(!res.found) return fail('❌ رابط الأكاديمية غير صحيح', false);
+    if(!res.approved) return fail('⏳ هذه الأكاديمية لم تُفعَّل بعد. سيصلكم الرابط الجاهز بعد موافقة إدارة المنصة', false);
+    _pickerApply(key, res.academy || {}, [], []);
+    go('reg');
   });
+}
 
-  function applyFound(found, adminPass, coachPass){
-    var acad = _fillAcadDefaults(acadKey, {
-      NAME:        found['اسم الأكاديمية'] || acadKey,
-      PRIMARY_COLOR: '#1e3a5f',
-      ADMIN_PASS:  adminPass,
-      COACH_PASS:  coachPass,
-      WA_NUM:      _waNum(found['رقم الواتساب']),
-      LOGO:        found['شعار الأكاديمية']||'',
-      CITY:        found['المحافظة']||'',
-      WILAYA:      found['الولاية']||'',
-      LOCATION:    found['الموقع الرئيسي']||'',
-      TRAIN_DAYS:  found['أيام التدريب']||'',
-      TRAIN_TIME:  found['وقت التدريب']||'',
-      CATEGORIES:  found['الفئات العمرية']||'',
-      REG_FEE:     _feeNum(found['رسوم التسجيل'], 10),
-      MONTHLY_FEE: _feeNum(found['الرسوم الشهرية'], 20),
-      SESSIONS:    _feeNum(found['عدد الحصص'], 8),
-      BANK_INFO:   String(found['بيانات التحويل البنكي']||'').trim(),
-      GRASS:       found['نوع العشب']||'',
-      BRANCHES:    found['عدد الأفرع']||'',
-      FOUND_YEAR:  found['سنة التأسيس']||'',
-      LICENSED:    found['الترخيص']||'',
-      EMAIL:       found['البريد الإلكتروني']||'',
-      PHONE2:      found['هاتف ثانٍ']||'',
-      INSTAGRAM:   found['إنستغرام']||'',
-      TWITTER:     found['تويتر']||'',
-      TIKTOK:      found['تيك توك']||'',
-      SNAPCHAT:    found['سناب شات']||'',
-      HIDE_SECTIONS: ['tournaments','festival','shamali_specific']
-    });
-    ACADEMIES[acadKey] = acad;
-    window.CURRENT_ACADEMY = acad;
-    window.CURRENT_ACADEMY_KEY = acadKey;
-    // تحديث CONFIG في مكانه
-    CONFIG.SHEET_ID    = acad.SHEET_ID;
-    CONFIG.GAS_URL     = acad.GAS_URL;
-    CONFIG.UPLOAD_URL  = acad.UPLOAD_URL;
-    CONFIG.API_KEY     = acad.API_KEY;
-    CONFIG.SHEETDB_URL = acad.SHEETDB_URL;
-    CONFIG.ADMIN_PASS  = acad.ADMIN_PASS;
-    CONFIG.COACH_PASS  = acad.COACH_PASS;
-    CONFIG.WA_NUM      = acad.WA_NUM;
-    applyAcademy(acad);
-    go('home');
-  }
-
-  function showLoginErr(msg){
-    el.innerHTML =
-      '<div style="padding:32px 20px;text-align:center;">'+
-      '<div style="font-size:48px;margin-bottom:16px;">🏫</div>'+
-      '<div style="font-size:16px;font-weight:900;margin-bottom:8px;">مرحباً بأكاديميتكم</div>'+
-      '<div style="font-size:12px;color:#64748b;margin-bottom:24px;">أدخل كلمة المرور للدخول</div>'+
-      '<input id="newAcadPass" type="password" placeholder="كلمة المرور" style="width:100%;max-width:280px;padding:12px;border:2px solid #e2e8f0;border-radius:10px;font-family:Cairo,sans-serif;font-size:16px;text-align:center;display:block;margin:0 auto 12px;">'+
-      '<button onclick="loginNewAcad(\''+acadKey+'\')" style="background:linear-gradient(135deg,#b81d22,#7a1015);color:#fff;border:none;border-radius:10px;padding:13px 32px;font-family:Cairo,sans-serif;font-size:15px;font-weight:900;cursor:pointer;width:100%;max-width:280px;">دخول</button>'+
-      '<div style="color:#dc2626;font-size:11px;margin-top:10px;line-height:1.6;">'+(msg||'❌ كلمة المرور غير صحيحة أو الأكاديمية غير مفعّلة')+'</div>'+
-      '</div>';
-  }
+function _publicAcadMsg(key, msg, canRetry){
+  var el = document.getElementById('content');
+  if(!el) return;
+  el.innerHTML =
+    '<div style="padding:32px 20px;text-align:center;">'+
+    '<div style="font-size:48px;margin-bottom:14px;">🏫</div>'+
+    '<div style="font-size:15px;font-weight:900;color:#0f172a;line-height:1.8;margin-bottom:18px;">'+esc(msg)+'</div>'+
+    (canRetry ? '<button id="pubRetry" style="background:linear-gradient(135deg,#b81d22,#7a1015);color:#fff;border:none;border-radius:12px;min-height:48px;padding:0 28px;font-family:Cairo,sans-serif;font-size:14px;font-weight:900;cursor:pointer;">إعادة المحاولة</button>' : '')+
+    '<div style="margin-top:14px;"><a href="'+esc(location.pathname)+'" style="color:#64748b;font-size:12px;">الصفحة الرئيسية للمنصة</a></div>'+
+    '</div>';
+  var b = document.getElementById('pubRetry');
+  if(b) b.onclick = function(){ loadPublicAcademy(key); };
 }
 
 function showAcademyPicker(){
@@ -937,7 +886,7 @@ function apFilter(q){
 function _pickerCard(key, name, sub, logo, color, idx, isFeatured){
   var isShamali = key === 'shamali';
   var delay = (idx*0.07)+'s';
-  var onclick = isShamali ? 'selectAcademy(\''+key+'\')' : 'showPassModal(\''+esc(key)+'\',\''+esc(String(name).replace(/['"\\]/g,''))+'\',\''+esc(color)+'\')';
+  var onclick = isShamali ? 'selectAcademy(\''+key+'\')' : 'loadPublicAcademy(\''+esc(key)+'\',{fromPicker:true})';
   return '<div id="pcard_'+key+'" class="ap-card'+(isFeatured?' featured':'')+'" style="animation-delay:'+delay+';border-color:'+(isFeatured?'rgba(212,175,55,.4)':'rgba(255,255,255,.08)')+';">'
     +(isFeatured ? '<div class="ap-badge">⭐ الرئيسية</div>' : '')
     +'<div class="ap-avatar" style="border:3px solid '+(isFeatured?'#d4af37':color)+';box-shadow:0 0 0 4px '+(isFeatured?'rgba(212,175,55,.15)':'rgba(255,255,255,.06)')+',0 8px 24px rgba(0,0,0,.3);">'
@@ -946,53 +895,9 @@ function _pickerCard(key, name, sub, logo, color, idx, isFeatured){
     +'<div class="ap-card-sub">'+esc(sub||'')+'</div>'
     +'<button class="ap-enter-btn" onclick="'+onclick+'" '
     +'style="background:'+(isFeatured?'linear-gradient(135deg,#d4af37,#b8860b)':color)+';color:'+(isFeatured?'#0a1628':'#fff')+';">'
-    +(isShamali ? '⚡ دخول مباشر' : '🔑 دخول الأكاديمية')
+    +(isShamali ? '⚡ دخول مباشر' : 'دخول الأكاديمية')
     +'</button>'
     +'</div>';
-}
-
-function showPassModal(key, name, color){
-  // إزالة أي modal سابق
-  var old = document.getElementById('passModal');
-  if(old) old.remove();
-
-  var modal = document.createElement('div');
-  modal.id = 'passModal';
-  modal.style.cssText = 'position:fixed;inset:0;z-index:999999;display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box;';
-  modal.innerHTML =
-    '<div style="position:absolute;inset:0;background:rgba(0,0,0,.7);backdrop-filter:blur(6px);" onclick="document.getElementById(\'passModal\').remove()"></div>'
-    +'<div style="position:relative;background:linear-gradient(145deg,#0f172a,#1e293b);border:1.5px solid rgba(255,255,255,.15);border-radius:24px;padding:32px 24px;width:100%;max-width:320px;text-align:center;box-shadow:0 32px 80px rgba(0,0,0,.6);">'
-    +'<div style="font-size:13px;color:rgba(255,255,255,.4);margin-bottom:6px;letter-spacing:2px;">دخول الأكاديمية</div>'
-    +'<div style="font-size:20px;font-weight:900;color:#fff;margin-bottom:24px;">'+name+'</div>'
-    +'<input id="modalPassInp" type="password" placeholder="أدخل كلمة المرور" autocomplete="off"'
-    +' style="width:100%;padding:14px;border-radius:12px;border:2px solid rgba(255,255,255,.15);background:rgba(255,255,255,.08);color:#fff;font-family:Cairo,sans-serif;font-size:16px;text-align:center;outline:none;box-sizing:border-box;-webkit-appearance:none;"'
-    +' onkeydown="if(event.key===\'Enter\')pickerLogin(\''+key+'\')">'
-    +'<div id="modalPassErr" style="min-height:20px;color:#f87171;font-size:12px;margin-top:8px;"></div>'
-    +'<button onclick="pickerLogin(\''+key+'\')"'
-    +' style="width:100%;margin-top:12px;background:'+color+';color:#fff;border:none;border-radius:12px;padding:14px;font-family:Cairo,sans-serif;font-size:15px;font-weight:900;cursor:pointer;-webkit-appearance:none;">دخول ←</button>'
-    +'<button onclick="document.getElementById(\'passModal\').remove()"'
-    +' style="width:100%;margin-top:10px;background:transparent;color:rgba(255,255,255,.4);border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:10px;font-family:Cairo,sans-serif;font-size:13px;cursor:pointer;">إلغاء</button>'
-    +'</div>';
-  document.body.appendChild(modal);
-  setTimeout(function(){ var i=document.getElementById('modalPassInp'); if(i)i.focus(); },100);
-}
-
-function pickerLogin(key){
-  var inp = document.getElementById('modalPassInp');
-  var errEl = document.getElementById('modalPassErr');
-  if(!inp) return;
-  var pass = inp.value.trim();
-  if(!pass){ if(errEl) errEl.textContent='أدخل كلمة المرور'; return; }
-  if(errEl) errEl.textContent = '⏳ جاري التحقق...';
-  _serverLogin(key, pass, 'admin').then(function(res){
-    if(res === null){ if(errEl) errEl.textContent = '❌ تعذّر الاتصال بالخادم، حاول مرة أخرى'; return; }
-    if(!res.ok){ if(errEl) errEl.textContent = res.msg || '❌ كلمة المرور غير صحيحة'; inp.value = ''; return; }
-    if(!res.profile && ACADEMIES[key]){
-      var m = document.getElementById('passModal'); if(m) m.remove();
-      selectAcademy(key); return;
-    }
-    _pickerApply(key, res.profile || {}, [pass], []);
-  });
 }
 
 function _pickerApply(key, found, adminPass, coachPass){
@@ -1022,8 +927,6 @@ function _pickerApply(key, found, adminPass, coachPass){
     CONFIG.SHEET_ID = acad.SHEET_ID; CONFIG.SHEETDB_URL = acad.SHEETDB_URL;
     CONFIG.ADMIN_PASS = acad.ADMIN_PASS; CONFIG.COACH_PASS = acad.COACH_PASS;
     applyAcademy(acad);
-    var modal = document.getElementById('passModal');
-    if(modal) modal.remove();
     var overlay = document.getElementById('acadPickerOverlay');
     if(overlay){ overlay.style.transition='opacity .4s'; overlay.style.opacity='0'; setTimeout(function(){ overlay.remove(); },400); }
     history.replaceState(null,'','?academy='+key);
@@ -12653,8 +12556,8 @@ function renderSuperAcademies(){
       '🏆 *أكاديمية '+a.NAME+'*\n'+
       'السلام عليكم ورحمة الله وبركاته\n\n'+
       'يسعدنا دعوتكم للانضمام إلى *منصة توفة | الكابتن الصغير* 🎯\n\n'+
-      '📲 *رابط منصتكم الخاص:*\n'+link+'\n\n'+
-      '🔑 *كلمة مرور الإدارة:* '+((a.ADMIN_PASS&&a.ADMIN_PASS[0])||'—')+'\n\n'+
+      '📲 *رابط أكاديميتكم (للتسجيل ولأولياء الأمور):*\n'+link+'\n\n'+
+      '🔑 *للإدارة والمدربين:* افتحوا الرابط ← القائمة ☰ ← دخول الإدارة، وكلمة مرور الإدارة: '+((a.ADMIN_PASS&&a.ADMIN_PASS[0])||'—')+'\n\n'+
       '✅ *مميزات المنصة:*\n'+
       '• تسجيل اللاعبين وإصدار البطاقات\n'+
       '• متابعة الحضور والاشتراكات\n'+
@@ -12781,8 +12684,8 @@ function approveJoinRequest(reqId, waNum, acadName, acadKey){
       '━━━━━━━━━━━━━━\n'+
       '🏫 *أكاديمية:* '+acadName+'\n\n'+
       'يسعدنا انضمامكم إلى *منصة توفة | الكابتن الصغير* 🏆\n\n'+
-      '📲 *رابط منصتكم:*\n'+acadLink+'\n\n'+
-      '🔑 *كلمة مرور الإدارة:* كلمة المرور التي اخترتموها عند التسجيل\n\n'+
+      '📲 *رابط أكاديميتكم (للتسجيل ولأولياء الأمور):*\n'+acadLink+'\n\n'+
+      '🔑 *للإدارة والمدربين:* افتحوا الرابط ← القائمة ☰ ← دخول الإدارة، ثم أدخلوا كلمة المرور التي اخترتموها عند التسجيل\n\n'+
       'للدعم الفني تواصل معنا مباشرة.\n'+
       '_منصة توفة للأكاديميات الرياضية في سلطنة عُمان 🇴🇲_';
     window.open('https://api.whatsapp.com/send?phone='+waNum+'&text='+encodeURIComponent(msg),'_blank');
@@ -12824,8 +12727,8 @@ function sendAllAcadLinks(){
       '🏆 *أكاديمية '+a.NAME+'*\n'+
       'السلام عليكم ورحمة الله وبركاته\n\n'+
       'يسعدنا دعوتكم للانضمام إلى *منصة توفة | الكابتن الصغير* 🎯\n\n'+
-      '📲 *رابط منصتكم الخاص:*\n'+link+'\n\n'+
-      '🔑 *كلمة مرور الإدارة:* '+((a.ADMIN_PASS&&a.ADMIN_PASS[0])||'—')+'\n\n'+
+      '📲 *رابط أكاديميتكم (للتسجيل ولأولياء الأمور):*\n'+link+'\n\n'+
+      '🔑 *للإدارة والمدربين:* افتحوا الرابط ← القائمة ☰ ← دخول الإدارة، وكلمة مرور الإدارة: '+((a.ADMIN_PASS&&a.ADMIN_PASS[0])||'—')+'\n\n'+
       '✅ *مميزات المنصة:*\n'+
       '• تسجيل اللاعبين وإصدار البطاقات\n'+
       '• متابعة الحضور والاشتراكات\n'+

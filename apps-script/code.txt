@@ -58,6 +58,7 @@ function doGet(e) {
 
   if (action === 'get') return _actGet(ss, sheetName, p);
   if (action === 'multi') return _actMulti(ss, p);
+  if (action === 'academyPublic') return _academyPublic(p);
   if (action === 'login') return _loginLimited(p);
   if (action === 'append') return _guardAppend(ss, sheetName, JSON.parse(p.data || '{}'), p.token);
   if (action === 'update') return _guardUpdate(ss, sheetName, p.column, p.value, JSON.parse(p.data || '{}'), p.token);
@@ -94,6 +95,7 @@ function _readRows(ss, sheetName, p) {
     rows.push(row);
   }
   rows = _redact(sheetName, rows, p.token);
+  if (sheetName === JOIN_SHEET) rows = _hideJoinPersonal(rows, p.token);
   if (p.acad) rows = _acadFilter(sheetName, rows, String(p.acad).trim());
   var lim = parseInt(p.limit) || rows.length;
   // عند تجاوز الحد تُرجع الأحدث (آخر الصفوف) بدل الأقدم
@@ -391,4 +393,34 @@ function _loginLimited(p) {
   if (res.ok) cache.remove(key);
   else cache.put(key, String(fails + 1), LOGIN_WINDOW_SEC);
   return out;
+}
+
+// ===== رابط الأكاديمية العام لأولياء الأمور =====
+// أعمدة ورقة الأكاديميات التي يجوز عرضها للعموم (لا كلمات مرور ولا بيانات المسؤول)
+var PUBLIC_ACAD_COLS = ['اسم الأكاديمية', 'شعار الأكاديمية', 'المحافظة', 'الولاية', 'الموقع الرئيسي',
+  'أيام التدريب', 'وقت التدريب', 'الفئات العمرية', 'رقم الواتساب', 'رسوم التسجيل', 'الرسوم الشهرية',
+  'عدد الحصص', 'بيانات التحويل البنكي', 'إنستغرام', 'تويتر', 'تيك توك', 'سناب شات'];
+// بيانات شخصية للمسؤول: لا تُقرأ إلا بجلسة مدير المنصة
+var JOIN_PRIVATE_COLS = ['اسم المسؤول', 'هاتف ثانٍ', 'البريد الإلكتروني'];
+
+function _academyPublic(p) {
+  var key = String(p.key || '').trim();
+  if (!key) return json({status:'ok', v:1, found:false});
+  var row = null;
+  _sheetObjects(JOIN_SHEET).forEach(function(r) { if (_acadKey(r) === key) row = r; });
+  if (!row) return json({status:'ok', v:1, found:false});
+  if (String(row['الحالة'] || '').trim() !== 'مقبول') return json({status:'ok', v:1, found:true, approved:false});
+  var out = {};
+  PUBLIC_ACAD_COLS.forEach(function(c) { if (row[c] !== undefined) out[c] = row[c]; });
+  return json({status:'ok', v:1, found:true, approved:true, key:key, academy:out});
+}
+
+function _hideJoinPersonal(rows, token) {
+  var s = _session(token);
+  if (s && s.role === 'super') return rows;
+  return rows.map(function(r) {
+    var o = {};
+    Object.keys(r).forEach(function(k) { o[k] = JOIN_PRIVATE_COLS.indexOf(k) > -1 ? '' : r[k]; });
+    return o;
+  });
 }
