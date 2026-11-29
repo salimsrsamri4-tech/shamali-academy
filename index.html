@@ -1082,10 +1082,6 @@ function _finishRows(sheetName, raw, allAcads, cacheKey) {
   var currentKey = window.CURRENT_ACADEMY_KEY || 'shamali';
   if(allAcads) {
     // بدون فلترة: بوابة ولي الأمر الموحدة
-  } else if(currentKey !== 'shamali' && data.length && data[0].hasOwnProperty('أكاديمية')) {
-    data = data.filter(function(r){ return r['أكاديمية'] === currentKey; });
-  } else if(currentKey === 'shamali' && data.length && data[0].hasOwnProperty('أكاديمية')) {
-    data = data.filter(function(r){ return !r['أكاديمية'] || r['أكاديمية'] === 'shamali'; });
   } else if((sheetName === 'الورقة1' || _ACAD_SHEETS.indexOf(sheetName) > -1) && data.length && data[0].hasOwnProperty('الأكاديمية')) {
     // عمود الأكاديمية يحمل الاسم؛ الصفوف القديمة بدون اسم تتبع الشمالي
     var curName = _curAcadName();
@@ -1200,8 +1196,6 @@ function apiAppend(sheetName, dataObj) {
   if(CONFIG.GAS_URL) {
     var rowData = Array.isArray(dataObj) ? dataObj[0] : dataObj;
     var acadKey = window.CURRENT_ACADEMY_KEY || 'shamali';
-    var tabName = (acadKey === 'shamali') ? sheetName : (acadKey + '_' + sheetName);
-    if(acadKey !== 'shamali') rowData['أكاديمية'] = acadKey;
     var acadLabel = _curAcadName() || acadKey;
     if(_ACAD_SHEETS.indexOf(sheetName) > -1) rowData['الأكاديمية'] = acadLabel;
     var appendUrl = CONFIG.GAS_URL
@@ -1217,8 +1211,6 @@ function apiAppend(sheetName, dataObj) {
   } else {
     var url = CONFIG.SHEETDB_URL + '?sheet=' + encodeURIComponent(sheetName);
     var rowForSheet = Array.isArray(dataObj) ? dataObj[0] : dataObj;
-    var currentKey2 = window.CURRENT_ACADEMY_KEY || 'shamali';
-    if(currentKey2 !== 'shamali') rowForSheet['أكاديمية'] = currentKey2;
     var body = JSON.stringify({data: [rowForSheet]});
     return _fetchWithRetry(url, {
       method: 'POST',
@@ -2937,30 +2929,18 @@ function submitAddCoach(){
   var name  = (document.getElementById('cName').value||'').trim();
   var role  = (document.getElementById('cRole').value||'').trim();
   if(!name||!role){ alert('الاسم والمنصب مطلوبان'); return; }
-  // أسماء الأعمدة تختلف بين الأوراق؛ تُكتب كل الأسماء التي تقرأها getCoaches والسكربت يملأ الموجود منها
-  var vals = {
-    name: name, role: role,
-    cat: document.getElementById('cCat').value.trim(),
-    exp: document.getElementById('cExp').value.trim(),
-    certs: document.getElementById('cCerts').value.trim(),
-    bio: document.getElementById('cBio').value.trim(),
-    phone: document.getElementById('cPhone').value.trim(),
-    photo: ''
+  // مفتاح واحد لكل حقل؛ السكربت يكتبه في العمود الموجود فعلاً في الورقة (اسم المدرب / الاسم ...)
+  var row = {
+    'التوقيت': new Date().toISOString(),
+    'الاسم': name,
+    'المنصب': role,
+    'الفئة': document.getElementById('cCat').value.trim(),
+    'الخبرة': document.getElementById('cExp').value.trim(),
+    'الشهادات': document.getElementById('cCerts').value.trim(),
+    'النبذة': document.getElementById('cBio').value.trim(),
+    'الهاتف': document.getElementById('cPhone').value.trim(),
+    'الصورة': ''
   };
-  var aliases = {
-    name: ['الاسم','اسم المدرب','الاسم الكامل'],
-    role: ['المنصب','الدور','الوظيفة'],
-    cat: ['الفئة','الفئة العمرية','الفئة المستهدفة'],
-    exp: ['الخبرة','سنوات الخبرة'],
-    certs: ['الشهادات','المؤهلات'],
-    bio: ['النبذة','نبذة','نبذة تعريفية','النبذة الفنية'],
-    phone: ['الهاتف','رقم الهاتف'],
-    photo: ['الصورة','رابط الصورة','معرف الصورة']
-  };
-  var row = {'التوقيت': new Date().toISOString()};
-  Object.keys(aliases).forEach(function(k){
-    aliases[k].forEach(function(col){ row[col] = vals[k]; });
-  });
   var btn = document.querySelector('button[onclick="submitAddCoach()"]');
   if(btn){ btn.disabled=true; btn.textContent='جارٍ الحفظ...'; }
   var photoFile = document.getElementById('cPhotoFile') && document.getElementById('cPhotoFile').files[0];
@@ -2969,7 +2949,7 @@ function submitAddCoach(){
     : Promise.resolve('');
   photoPromise.then(function(photoId){
     if(photoFile && !photoId) alert('تعذّر رفع الصورة، سيُحفظ المدرب بدون صورة');
-    aliases.photo.forEach(function(col){ row[col] = photoId; });
+    row['الصورة'] = photoId;
     return apiAppend('بيانات المدربين', row);
   }).then(function(){
     var msg = document.getElementById('coachAddMsg');

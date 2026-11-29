@@ -30,6 +30,31 @@ function _ensureAcadCol(sh) {
   if (headers.indexOf(ACAD_COL) < 0) { _ensureCols(sh, lc + 1); sh.getRange(1, lc + 1).setValue(ACAD_COL); }
 }
 
+// عناوين أعمدة بعض الأوراق تختلف بين الشيتات؛ تُكتب القيمة في العمود الموجود فعلاً بدل إضافة أعمدة مكررة
+var SHEET_ALIASES = {
+  'بيانات المدربين': {
+    'الاسم': ['اسم المدرب', 'الاسم الكامل'],
+    'المنصب': ['الدور', 'الوظيفة'],
+    'الفئة': ['الفئة العمرية', 'الفئة المستهدفة'],
+    'الخبرة': ['سنوات الخبرة'],
+    'الشهادات': ['المؤهلات'],
+    'النبذة': ['نبذة', 'نبذة تعريفية', 'النبذة الفنية'],
+    'الهاتف': ['رقم الهاتف'],
+    'الصورة': ['رابط الصورة', 'معرف الصورة']
+  }
+};
+function _resolveAliases(sheetName, rowData, headers) {
+  var map = SHEET_ALIASES[sheetName];
+  if (!map) return rowData;
+  var out = {};
+  Object.keys(rowData).forEach(function(k) {
+    var all = [k].concat(map[k] || []), target = null;
+    for (var i = 0; i < all.length; i++) { if (headers.indexOf(all[i]) > -1) { target = all[i]; break; } }
+    out[target || k] = rowData[k];
+  });
+  return out;
+}
+
 function handleAppend(ss, sheetName, rowData) {
   var sh = getOrCreateSheet(ss, sheetName);
   if (sh.getLastRow() === 0) {
@@ -41,6 +66,7 @@ function handleAppend(ss, sheetName, rowData) {
   if (rowData[ACAD_COL] !== undefined) _ensureAcadCol(sh);
   // أضف أي عمود جديد موجود في البيانات ولم يكن في صف العناوين بعد، بدل تجاهل قيمته
   var headers = sh.getRange(1,1,1,sh.getLastColumn()).getValues()[0];
+  rowData = _resolveAliases(sheetName, rowData, headers);
   var missing = Object.keys(rowData).filter(function(k){ return headers.indexOf(k) === -1; });
   if (missing.length) {
     _ensureCols(sh, headers.length + missing.length);
