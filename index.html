@@ -9896,7 +9896,7 @@ function pickParentDoc(i){
         if(f.k === 'صورة اللاعب'){ var m = String(res.url||'').match(/[?&]id=([\w-]+)/); if(m) p.photo = m[1]; }
         renderParentPlayer();
       } else {
-        alert((res && res.msg) || 'تعذّر رفع الملف، حاول مرة أخرى');
+        alert((res && res.msg) || ('تعذّر رفع الملف' + (res && res.message ? ' (' + res.message + ')' : '') + '، حاول مرة أخرى'));
         if(res && res.already){ p.docs = p.docs || {}; p.docs[f.k] = 'x'; renderParentPlayer(); }
       }
     }).catch(function(){ showL(false); alert('خطأ في الاتصال، حاول مرة أخرى'); });
