@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>حزمة إطلاق المنصة</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+:root{--red:#b81d22;--dark:#0f172a;--gold:#d4af37;--mut:#64748b}
+*{box-sizing:border-box}
+body{margin:0;font-family:Cairo,Tahoma,sans-serif;background:#e5e7eb;color:var(--dark)}
+.bar{position:sticky;top:0;z-index:5;background:var(--dark);color:#fff;padding:10px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.bar button{background:var(--red);color:#fff;border:0;border-radius:8px;padding:9px 16px;font:700 14px Cairo,sans-serif;cursor:pointer}
+.bar span{font-size:12px;opacity:.75}
+.page{width:210mm;min-height:297mm;margin:14px auto;background:#fff;padding:14mm;box-shadow:0 2px 12px rgba(0,0,0,.18);page-break-after:always;position:relative}
+h1{margin:0 0 6px;font-size:26px;color:var(--red)} h2{margin:18px 0 8px;font-size:18px;color:var(--dark)}
+.sub{color:var(--mut);font-size:13px;margin-bottom:10px}
+.qr{display:inline-block;padding:10px;background:#fff;border:3px solid var(--dark);border-radius:14px}
+.qr img,.qr canvas{display:block}
+.steps{counter-reset:s;list-style:none;padding:0;margin:10px 0}
+.steps li{counter-increment:s;display:flex;gap:10px;align-items:flex-start;margin:8px 0;font-size:15px;font-weight:700}
+.steps li:before{content:counter(s);flex:0 0 28px;height:28px;border-radius:50%;background:var(--red);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:900}
+.card{border:2px dashed #94a3b8;border-radius:14px;padding:10mm;height:134mm;display:flex;gap:10mm;align-items:center;margin-bottom:6mm}
+.card .txt{flex:1}.card .big{font-size:22px;font-weight:900;color:var(--red);margin-bottom:6px}
+.poster{text-align:center}
+.poster h1{font-size:48px;line-height:1.3;margin-top:8mm}
+.poster .qr{margin:10mm auto}
+.poster .url{font-size:28px;font-weight:900;direction:ltr}
+table{width:100%;border-collapse:collapse;font-size:13px;margin:8px 0}
+th,td{border:1px solid #cbd5e1;padding:7px 9px;text-align:right;vertical-align:top}th{background:#f1f5f9}
+pre{white-space:pre-wrap;font:14px/1.9 Cairo,sans-serif;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px}
+.note{background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;padding:10px;font-size:13px;margin:10px 0}
+.ft{position:absolute;bottom:8mm;right:14mm;left:14mm;text-align:center;font-size:11px;color:var(--mut)}
+@media print{body{background:#fff}.bar{display:none}.page{margin:0;box-shadow:none;width:auto;min-height:auto;height:297mm;padding:12mm}.noprint{display:none}}
+@page{size:A4;margin:0}
+</style>
+</head>
+<body>
+<div class="bar"><button onclick="window.print()">🖨️ طباعة الكل</button><span>كل صفحة تُطبع على ورقة A4. أرقام الصفحات: 1 بطاقة الطفل · 2 ملصق الملعب · 3 دليل المدرب · 4 رسالة واتساب · 5 خطة الإطلاق</span></div>
+
+<!-- 1) بطاقة الطفل: نسختان في الورقة، تُقصّان -->
+<section class="page">
+  <h1 style="text-align:center">بطاقة التسجيل — للطفل ليعطيها لوالده</h1>
+  <div class="sub" style="text-align:center">اقصّ على الخط المتقطع وأعطِ كل لاعب بطاقة</div>
+  <div class="card"><div class="txt">
+    <div class="big">⚽ سجّل لاعبك في 3 دقائق!</div>
+    <ol class="steps">
+      <li>امسح رمز QR بكاميرا الجوال</li>
+      <li>أدخل رقمك المدني ورقم هوية اللاعب</li>
+      <li>اضغط «إرسال» فتظهر بطاقة اللاعب فوراً</li>
+    </ol>
+    <div style="font-size:12px;color:var(--mut)">الصور والمستندات اختيارية — يمكنك رفعها لاحقاً من بوابة ولي الأمر<br>منصة توفه | الكابتن الصغير · أكاديمية الشمالي</div>
+  </div><div class="qr q"></div></div>
+  <div class="card"><div class="txt">
+    <div class="big">⚽ سجّل لاعبك في 3 دقائق!</div>
+    <ol class="steps">
+      <li>امسح رمز QR بكاميرا الجوال</li>
+      <li>أدخل رقمك المدني ورقم هوية اللاعب</li>
+      <li>اضغط «إرسال» فتظهر بطاقة اللاعب فوراً</li>
+    </ol>
+    <div style="font-size:12px;color:var(--mut)">الصور والمستندات اختيارية — يمكنك رفعها لاحقاً من بوابة ولي الأمر<br>منصة توفه | الكابتن الصغير · أكاديمية الشمالي</div>
+  </div><div class="qr q"></div></div>
+</section>
+
+<!-- 2) ملصق الملعب -->
+<section class="page poster">
+  <img src="../logo.png" alt="" style="height:34mm" onerror="this.style.display='none'">
+  <h1>سجّل لاعبك الآن<br>في 3 دقائق</h1>
+  <div class="qr q" data-size="300"></div>
+  <div style="font-size:20px;font-weight:700;margin-top:4mm">وجّه كاميرا جوالك نحو الرمز</div>
+  <div class="url" style="margin-top:8mm">tawfa-kaptan.com</div>
+  <div style="margin-top:10mm;font-size:18px;color:var(--mut)">وتابع حضور ابنك واشتراكه من جوالك</div>
+</section>
+
+<!-- 3) دليل المدرب -->
+<section class="page">
+  <h1>دليل المدرب المختصر</h1>
+  <div class="sub">15 دقيقة تكفي — احتفظ به بجانبك أول أسبوعين</div>
+  <h2>1) الدخول</h2>
+  <ol class="steps"><li>افتح tawfa-kaptan.com من جوالك</li><li>من القائمة ☰ اختر «دخول المدرب»</li><li>اكتب كلمة مرور المدربين التي أعطتك إياها الإدارة</li></ol>
+  <h2>2) تسجيل الحضور في كل حصة</h2>
+  <ol class="steps"><li>القائمة ← «حضور»</li><li>اختر التاريخ والفئة</li><li>اضغط حاضر / غائب أمام كل لاعب ثم «حفظ»</li></ol>
+  <h2>3) إذا لم يجد ولي الأمر ابنه</h2>
+  <ol class="steps"><li>اطلب منه الرقم المدني ثم تحقق في «اللاعبون»</li><li>إن لم يكن مسجلاً، أعطه بطاقة التسجيل (QR)</li></ol>
+  <div class="note">لا تشارك كلمة المرور في مجموعات واتساب. أي لاعب غير موجود أو خطأ في البيانات: أخبر الإدارة فوراً.</div>
+  <div class="ft">منصة توفه | الكابتن الصغير</div>
+</section>
+
+<!-- 4) رسالة واتساب -->
+<section class="page">
+  <h1>رسالة واتساب لأولياء الأمور</h1>
+  <div class="sub">انسخ النص وأرسله مع الفيديو التعريفي</div>
+  <pre id="bc">السلام عليكم ورحمة الله وبركاته 🌟
+أعزائي أولياء أمور لاعبي أكاديمية الشمالي،
+
+يسعدنا أن نعلن إطلاق «منصة توفه | الكابتن الصغير» ⚽
+وبها يمكنكم:
+✅ تسجيل لاعبكم في 3 دقائق من جوالكم
+✅ متابعة حضور ابنكم واشتراكه الشهري
+✅ حفظ بطاقة اللاعب ومشاركتها
+
+للتسجيل:
+1️⃣ افتحوا الرابط: https://tawfa-kaptan.com
+2️⃣ أدخلوا الرقم المدني ورقم هوية اللاعب
+3️⃣ اضغطوا «إرسال»
+
+📎 الصور والمستندات اختيارية، ويمكنكم رفعها لاحقاً من «بوابة ولي الأمر» برقمكم المدني.
+⏰ آخر موعد للتسجيل: نهاية ديسمبر.
+
+للمساعدة تواصلوا مع إدارة الأكاديمية. مع التحية 🙏</pre>
+  <button class="noprint" onclick="navigator.clipboard.writeText(document.getElementById('bc').textContent).then(()=>this.textContent='✅ تم النسخ')" style="background:var(--red);color:#fff;border:0;border-radius:8px;padding:10px 18px;font:700 14px Cairo,sans-serif;cursor:pointer">📋 نسخ النص</button>
+  <h2>أسئلة يتكرر طرحها</h2>
+  <table><tr><th>السؤال</th><th>الجواب</th></tr>
+  <tr><td>لا أملك بطاقة الطفل الآن</td><td>سجّلوا بدونها وأضيفوها لاحقاً من بوابة ولي الأمر</td></tr>
+  <tr><td>كيف أرى حضور ابني؟</td><td>«بوابة ولي الأمر» ثم الرقم المدني فقط</td></tr>
+  <tr><td>نسيت أني سجلت</td><td>ادخلوا البوابة برقمكم المدني لتروا أبناءكم</td></tr></table>
+</section>
+
+<!-- 5) خطة الإطلاق -->
+<section class="page">
+  <h1>خطة الإطلاق</h1>
+  <div class="sub">أكاديمية الشمالي — 4 مراحل</div>
+  <table>
+  <tr><th>المرحلة</th><th>الأنشطة</th><th>المسؤول</th></tr>
+  <tr><td><b>0 – الجاهزية</b><br>الأسبوع 1</td><td>تغيير كلمات المرور · جعل المستندات خاصة · حذف بيانات التجارب · تجربة مع 3–5 أولياء أمور</td><td>مدير المنصة</td></tr>
+  <tr><td><b>1 – الإطلاق</b><br>الأسبوع 2</td><td>رسالة واتساب + الفيديو · لوحة QR في الملعب · توزيع بطاقات الأطفال · تحديد آخر موعد للتسجيل</td><td>الإدارة والمدربون</td></tr>
+  <tr><td><b>2 – الاستخدام اليومي</b><br>الأسبوعان 3–4</td><td>تدريب المدربين 15 دقيقة · الحضور والاشتراكات من المنصة · الورق احتياطي أسبوعين ثم يتوقف</td><td>المدربون</td></tr>
+  <tr><td><b>3 – القياس والتوسع</b><br>الشهر 2</td><td>قياس 4 مؤشرات · أكاديمية ثانية عند تجاوز 80%</td><td>مدير المنصة</td></tr></table>
+  <h2>مؤشرات النجاح</h2>
+  <table><tr><th>المؤشر</th><th>الهدف</th></tr>
+  <tr><td>نسبة اللاعبين المسجلين في المنصة</td><td>80% أو أكثر</td></tr>
+  <tr><td>نسبة من أكملوا المستندات</td><td>70% أو أكثر</td></tr>
+  <tr><td>حصص سُجّل حضورها في المنصة</td><td>كل الحصص</td></tr>
+  <tr><td>عدد الشكاوى والأسئلة</td><td>يتناقص أسبوعاً بعد أسبوع</td></tr></table>
+  <div class="note">تنبيه تقني: جوجل شيت يكفي لأكاديمية الشمالي وعدد قليل من الأكاديميات. قبل التوسع إلى عشرات الأكاديميات نحتاج قاعدة بيانات حقيقية (الربع الأول 2027).</div>
+</section>
+
+<script src="qrcode.min.js"></script>
+<script>
+document.querySelectorAll('.qr').forEach(function(el){
+  var s = parseInt(el.getAttribute('data-size')) || 150;
+  new QRCode(el, {text:'https://tawfa-kaptan.com', width:s, height:s, correctLevel:QRCode.CorrectLevel.H});
+});
+</script>
+</body>
+</html>
