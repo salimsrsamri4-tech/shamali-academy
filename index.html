@@ -9904,6 +9904,26 @@ function pickParentDoc(i){
   input.click();
 }
 
+// المستندات الخاصة تُجلب من السكربت بصلاحية المدير ثم تُعرض داخل المنصة
+function viewPlayerDoc(pid, field, btn){
+  if(btn){ btn.disabled = true; btn.textContent = '...'; }
+  _gasPrivate({action:'docView', pid:pid, field:field}).then(function(res){
+    if(btn){ btn.disabled = false; btn.textContent = 'عرض'; }
+    if(!res || !res.ok){ alert((res && res.msg) || 'تعذّر فتح الملف'); return; }
+    var bytes = Uint8Array.from(atob(res.data), function(c){ return c.charCodeAt(0); });
+    var url = URL.createObjectURL(new Blob([bytes], {type: res.mime}));
+    var isImg = /^image\//.test(res.mime);
+    var ov = document.createElement('div');
+    ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:10000;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;gap:12px;';
+    ov.onclick = function(e){ if(e.target === ov){ URL.revokeObjectURL(url); ov.remove(); } };
+    ov.innerHTML = (isImg ? '<img src="'+url+'" style="max-width:100%;max-height:75vh;border-radius:10px;background:#fff;">'
+        : '<a href="'+url+'" target="_blank" style="background:#fff;color:#0f172a;border-radius:10px;padding:14px 22px;font-weight:800;font-family:Cairo,sans-serif;text-decoration:none;">📄 فتح ملف PDF</a>')+
+      '<button style="background:#fff;border:none;border-radius:10px;padding:10px 26px;font-weight:800;font-family:Cairo,sans-serif;cursor:pointer;">إغلاق</button>';
+    ov.lastChild.onclick = function(){ URL.revokeObjectURL(url); ov.remove(); };
+    document.body.appendChild(ov);
+  });
+}
+
 function showPlayerDocs(idx){
   var p = _allPlayers[parseInt(idx)];
   if(!p) return;
@@ -9911,7 +9931,8 @@ function showPlayerDocs(idx){
     var u = p.docs && p.docs[f.k];
     return '<div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #f1f5f9;">'+
       '<div style="font-size:18px;">'+f.icon+'</div><div style="flex:1;font-size:12px;font-weight:700;">'+f.label+'</div>'+
-      (u && u !== 'x' ? '<a href="'+esc(u)+'" target="_blank" rel="noopener" style="font-size:12px;font-weight:800;color:#2563eb;">عرض</a>'
+      (u && u !== 'x' && f.k !== 'صورة اللاعب' ? '<button onclick="viewPlayerDoc(\''+esc(p.id)+'\',\''+f.k+'\',this)" style="background:none;border:none;font-size:12px;font-weight:800;color:#2563eb;cursor:pointer;font-family:Cairo,sans-serif;">عرض</button>'
+        : u && u !== 'x' ? '<a href="'+esc(u)+'" target="_blank" rel="noopener" style="font-size:12px;font-weight:800;color:#2563eb;">عرض</a>'
         : u ? '<span style="font-size:11px;color:#16a34a;font-weight:800;">✅ مرفقة</span>'
         : '<span style="font-size:11px;color:#c2410c;font-weight:800;">❌ ناقص</span>')+
       '</div>';

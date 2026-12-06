@@ -91,6 +91,7 @@ function doGet(e) {
   if (action === 'delete') return _guardDelete(ss, sheetName, p.idCol || p.column || 'id', p.idVal !== undefined ? p.idVal : p.value, p.token);
   if (action === 'parentLookup') return _parentLookup(p);
   if (action === 'regCheck') return _regCheck(p);
+  if (action === 'docView') return _docView(p);
   return json({status:'error', message:'Unknown action'});
 }
 
@@ -285,7 +286,8 @@ function _uploadMany(body) {
         if (!_okMime(mimeType)) { result.files[key + 'Id'] = ''; return; }
         var blob = Utilities.newBlob(Utilities.base64Decode(base64Data), mimeType, key + '_' + (body.name || Date.now()));
         var file = folder.createFile(blob);
-        file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+        // بطاقة ولي الأمر ووثيقة اللاعب تبقى خاصة؛ تُعرض للإدارة فقط عبر docView
+        if (key === 'playerPhoto') file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
         result.files[key + 'Id'] = 'https://drive.google.com/thumbnail?id=' + file.getId() + '&sz=w400';
       } catch(e) {
         result.files[key + 'Id'] = '';
@@ -508,9 +510,53 @@ function _attachDoc(body) {
   try { blob = Utilities.newBlob(Utilities.base64Decode(b64), mime, field + '_' + pid); }
   catch (e) { return _docReply(false, 'الملف غير صالح'); }
   var file = DriveApp.getFolderById(DRIVE_FOLDER_ID).createFile(blob);
-  file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  if (PRIVATE_DOC_FIELDS.indexOf(field) < 0) file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
   var url = 'https://drive.google.com/thumbnail?id=' + file.getId() + '&sz=w400';
   sh.getRange(row + 1, col + 1).setValue(url);
   cache.put(tryKey, String(parseInt(cache.get(tryKey) || '0', 10) + 1), 3600);
   return _docReply(true, '', {url:url, field:field});
+}
+
+// ===== خصوصية المستندات =====
+// بطاقة ولي الأمر ووثيقة اللاعب لا تُفتح بالرابط؛ يراها مدير أكاديمية اللاعب أو مدير المنصة فقط.
+var PRIVATE_DOC_FIELDS = ['بطاقة ولي الأمر', 'وثيقة اللاعب'];
+
+function _driveId(v) {
+  v = String(v || '');
+  var m = v.match(/[?&]id=([\w-]+)/) || v.match(/\/d\/([\w-]+)/);
+  return m ? m[1] : '';
+}
+
+function _docView(p) {
+  var s = _session(p.token);
+  if (!s || (s.role !== 'admin' && s.role !== 'super')) return _docReply(false, 'صلاحية المدير مطلوبة');
+  var field = String(p.field || '');
+  if (DOC_FIELDS.indexOf(field) < 0) return _docReply(false, 'مستند غير معروف');
+  var pid = String(p.pid || '').trim(), row = null;
+  _sheetObjects('الورقة1').forEach(function(r) { if (String(r['رقم الملف']).trim() === pid) row = r; });
+  if (!row) return _docReply(false, 'اللاعب غير موجود');
+  if (s.role !== 'super' && !_acadMatch(row[ACAD_COL], s.name)) return _docReply(false, 'هذا اللاعب ليس من أكاديميتك');
+  var id = _driveId(row[field]);
+  if (!id) return _docReply(false, 'لا يوجد ملف مرفق');
+  try {
+    var blob = DriveApp.getFileById(id).getBlob();
+    return _docReply(true, '', {mime: blob.getContentType(), data: Utilities.base64Encode(blob.getBytes())});
+  } catch (e) {
+    return _docReply(false, 'تعذّر فتح الملف');
+  }
+}
+
+// تشغيل مرة واحدة من المحرر: يجعل كل بطاقات أولياء الأمور ووثائق اللاعبين الموجودة خاصة.
+// اختر makeDocsPrivate من القائمة أعلى المحرر ثم اضغط "تنفيذ". آمن للتكرار.
+function makeDocsPrivate() {
+  var done = 0, failed = 0;
+  _sheetObjects('الورقة1').forEach(function(r) {
+    PRIVATE_DOC_FIELDS.forEach(function(f) {
+      var id = _driveId(r[f]);
+      if (!id) return;
+      try { DriveApp.getFileById(id).setSharing(DriveApp.Access.PRIVATE, DriveApp.Permission.NONE); done++; }
+      catch (e) { failed++; }
+    });
+  });
+  Logger.log('تم جعل ' + done + ' ملفاً خاصاً' + (failed ? '، وتعذّر ' + failed : ''));
 }
