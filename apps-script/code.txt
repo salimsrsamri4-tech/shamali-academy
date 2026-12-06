@@ -243,6 +243,7 @@ function doPost(e) {
     var val = body.value !== undefined ? body.value : body.idVal;
     return _guardDelete(ss, sheetName, body.column || body.idCol || 'id', val, body.token);
   }
+  if (action === 'attachDoc') return _attachDoc(body);
   if (action === 'uploadFile') return _uploadOne(body);
   if (action === 'uploadFiles' || (!action && (body.parentIdFile || body.playerPhoto || body.playerDoc))) {
     return _uploadMany(body);
@@ -449,4 +450,64 @@ function _hideJoinPersonal(rows, token) {
     Object.keys(r).forEach(function(k) { o[k] = JOIN_PRIVATE_COLS.indexOf(k) > -1 ? '' : r[k]; });
     return o;
   });
+}
+
+// ===== مستندات اللاعب: يرفقها ولي الأمر لاحقاً من بوابته =====
+// طلب واحد: تحقق من ولي الأمر (الرقم المدني + رقم الملف) ثم رفع الملف وربطه باللاعب.
+// لا يكتب إلا في خانة فارغة، ولا يقبل رابطاً من المتصفح (الرابط يُنشأ هنا).
+var DOC_FIELDS = ['بطاقة ولي الأمر', 'وثيقة اللاعب', 'صورة اللاعب'];
+var DOC_MAX_B64 = 8 * 1024 * 1024;   // نحو 6 ميغابايت بعد فك الترميز
+
+function _docReply(ok, msg, extra) {
+  var o = {status:'ok', v:1, ok:ok, msg:msg || ''};
+  if (extra) Object.keys(extra).forEach(function(k) { o[k] = extra[k]; });
+  return json(o);
+}
+
+function _attachDoc(body) {
+  var pid = String(body.pid || '').trim();
+  var civil = _digits(body.civil);
+  var field = String(body.field || '');
+  if (!pid || civil.length < 6 || DOC_FIELDS.indexOf(field) < 0) return _docReply(false, 'بيانات غير مكتملة');
+
+  var cache = CacheService.getScriptCache();
+  var failKey = 'adf_' + pid, tryKey = 'adt_' + pid;
+  if (parseInt(cache.get(failKey) || '0', 10) >= 8) return _docReply(false, '⏳ محاولات خاطئة كثيرة. حاول بعد 5 دقائق');
+  if (parseInt(cache.get(tryKey) || '0', 10) >= 12) return _docReply(false, '⏳ تجاوزت الحد المسموح لرفع الملفات. حاول لاحقاً');
+
+  var sh = SpreadsheetApp.openById(SPREADSHEET_ID).getSheetByName('الورقة1');
+  if (!sh) return _docReply(false, 'تعذّر الوصول إلى سجل اللاعبين');
+  var data = sh.getDataRange().getValues();
+  var headers = data[0] || [];
+  var idCol = headers.indexOf('رقم الملف'), civCol = headers.indexOf('الرقم المدني');
+  var row = -1;
+  for (var i = 1; i < data.length; i++) { if (idCol > -1 && String(data[i][idCol]).trim() === pid) { row = i; break; } }
+  // رد واحد لحالتي "لا لاعب بهذا الرقم" و"الرقم المدني لا يطابق" حتى لا يُستكشف أرقام الملفات
+  if (row < 0 || civCol < 0 || _digits(data[row][civCol]) !== civil) {
+    cache.put(failKey, String(parseInt(cache.get(failKey) || '0', 10) + 1), 300);
+    return _docReply(false, 'تعذّر التحقق من البيانات. تأكد من الرقم المدني لولي الأمر');
+  }
+
+  var raw = String(body.fileData || '');
+  var m = raw.match(/^data:([\w.+\/-]+);base64,/);
+  var mime = m ? m[1].toLowerCase() : String(body.mimeType || '').toLowerCase();
+  var b64 = m ? raw.slice(m[0].length) : raw;
+  var isImage = /^image\//.test(mime), isPdf = mime === 'application/pdf';
+  if (!(isImage || (isPdf && field !== 'صورة اللاعب'))) return _docReply(false, 'نوع الملف غير مسموح (صورة، أو PDF للمستندات)');
+  if (!b64 || b64.length > DOC_MAX_B64) return _docReply(false, 'حجم الملف كبير جداً');
+
+  var col = headers.indexOf(field);
+  if (col < 0) { _ensureCols(sh, headers.length + 1); sh.getRange(1, headers.length + 1).setValue(field); col = headers.length; }
+  var current = String(data[row][col] == null ? '' : data[row][col]).trim();
+  if (/^https?:\/\//.test(current)) return _docReply(false, 'هذا المستند مرفق مسبقاً', {already:true});
+
+  var blob;
+  try { blob = Utilities.newBlob(Utilities.base64Decode(b64), mime, field + '_' + pid); }
+  catch (e) { return _docReply(false, 'الملف غير صالح'); }
+  var file = DriveApp.getFolderById(DRIVE_FOLDER_ID).createFile(blob);
+  file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  var url = 'https://drive.google.com/thumbnail?id=' + file.getId() + '&sz=w400';
+  sh.getRange(row + 1, col + 1).setValue(url);
+  cache.put(tryKey, String(parseInt(cache.get(tryKey) || '0', 10) + 1), 3600);
+  return _docReply(true, '', {url:url, field:field});
 }
