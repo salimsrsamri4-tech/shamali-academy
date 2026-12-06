@@ -243,7 +243,10 @@ function doPost(e) {
     var val = body.value !== undefined ? body.value : body.idVal;
     return _guardDelete(ss, sheetName, body.column || body.idCol || 'id', val, body.token);
   }
-  if (action === 'attachDoc') return _attachDoc(body);
+  if (action === 'attachDoc') {
+    try { return _attachDoc(body); }
+    catch (err) { return _docReply(false, 'خطأ في الخادم: ' + String(err && err.message || err)); }
+  }
   if (action === 'uploadFile') return _uploadOne(body);
   if (action === 'uploadFiles' || (!action && (body.parentIdFile || body.playerPhoto || body.playerDoc))) {
     return _uploadMany(body);
