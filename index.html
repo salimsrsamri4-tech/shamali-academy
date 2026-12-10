@@ -10005,7 +10005,7 @@ function renderEntries(){
           '<button onclick="copyText(\''+esc(link)+'\')" style="flex:1;background:#64748b;color:#fff;border:none;border-radius:8px;padding:8px;font-size:11px;font-weight:800;font-family:Cairo,sans-serif;cursor:pointer;">🔗 نسخ الرابط</button></div>'+
         g.items.map(function(r,i){
           return '<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid #f1f5f9;font-size:12px;">'+
-            '<div style="flex:1;"><b>'+(i+1)+'. '+esc(r.name)+'</b><div style="color:#64748b;font-size:11px;">'+esc(r.year)+(r.phone?' · '+esc(r.phone):'')+'</div></div>'+
+            '<div style="flex:1;"><b>'+(i+1)+'. '+esc(r.name)+'</b><div style="color:#64748b;font-size:11px;">'+esc(r.year)+(r.shirt?' · قميص '+esc(r.shirt):'')+(r.idNo?' · هوية '+esc(r.idNo):'')+(r.phone?' · '+esc(r.phone):'')+'</div></div>'+
             (r.has?'<button onclick="viewEntryDoc('+r.row+',this)" style="background:none;border:none;color:#2563eb;font-weight:800;font-family:Cairo,sans-serif;cursor:pointer;">عرض المرفق</button>':'<span style="color:#c2410c;">بلا مرفق</span>')+
           '</div>';
         }).join('')+'</div>';
@@ -10033,7 +10033,7 @@ function copyText(t){ (navigator.clipboard ? navigator.clipboard.writeText(t) : 
 
 function copyEntryList(eid){
   var items = (window._entryRows||[]).filter(function(r){ return r.eid === eid; });
-  copyText(items.map(function(r,i){ return (i+1)+'. '+r.name+' — '+r.year; }).join('\n'));
+  copyText(items.map(function(r,i){ return (i+1)+'. '+r.name+' — '+r.year+(r.shirt?' — قميص '+r.shirt:'')+(r.idNo?' — هوية '+r.idNo:''); }).join('\n'));
 }
 
 function viewEntryDoc(row, btn){

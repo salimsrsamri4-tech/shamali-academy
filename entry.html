@@ -108,6 +108,14 @@ footer a{color:#16a34a;text-decoration:none;font-weight:700;}
       <input id="pYear" type="text" inputmode="numeric" maxlength="4" class="inp" placeholder="مثال: 2015">
     </div>
     <div class="fld">
+      <label class="lbl"><i class="fas fa-id-card"></i> رقم الهوية / البطاقة الشخصية <span style="color:#94a3b8;font-weight:600;">(اختياري)</span></label>
+      <input id="pId" type="text" inputmode="numeric" class="inp" placeholder="رقم الهوية كما هو مدوّن في البطاقة">
+    </div>
+    <div class="fld">
+      <label class="lbl"><i class="fas fa-shirt"></i> رقم القميص <span style="color:#94a3b8;font-weight:600;">(اختياري)</span></label>
+      <input id="pShirt" type="text" inputmode="numeric" maxlength="3" class="inp" placeholder="اتركه فارغاً إن لم يكن معروفاً">
+    </div>
+    <div class="fld">
       <label class="lbl"><i class="fab fa-whatsapp"></i> واتساب ولي الأمر <span style="color:#94a3b8;font-weight:600;">(اختياري)</span></label>
       <input id="pPhone" type="tel" class="inp" placeholder="968XXXXXXXX">
     </div>
@@ -147,6 +155,8 @@ function send(){
   var name = document.getElementById('pName').value.replace(/\s+/g,' ').trim();
   var year = document.getElementById('pYear').value.replace(/[٠-٩]/g,function(d){return d.charCodeAt(0)-1632;}).trim();
   var phone = document.getElementById('pPhone').value.trim();
+  var idNo = document.getElementById('pId').value.trim();
+  var shirt = document.getElementById('pShirt').value.trim();
   var f = document.getElementById('pFile').files[0];
   if(name.split(' ').filter(function(w){return w.length>1;}).length<3){ show('al-warn','اكتب الاسم الثلاثي كاملاً'); return; }
   if(!/^\d{4}$/.test(year) || +year<1990 || +year>new Date().getFullYear()){ show('al-warn','سنة الميلاد غير صحيحة'); return; }
@@ -156,7 +166,7 @@ function send(){
   if(f.size>8*1024*1024){ show('al-warn','حجم الملف كبير (الحد 8MB)'); return; }
   busy=true; var b=document.getElementById('send'); b.disabled=true; b.textContent='جاري الإرسال...'; show('al-ok','');document.getElementById('msg').style.display='none';
   toData(f).then(function(d){ return img ? shrink(d) : d; }).then(function(d){
-    return fetch(GAS,{method:'POST',body:JSON.stringify({action:'entrySubmit',eid:E.id,title:E.title,acad:E.acad,name:name,year:year,phone:phone,fileData:d})}).then(function(r){return r.json();});
+    return fetch(GAS,{method:'POST',body:JSON.stringify({action:'entrySubmit',eid:E.id,title:E.title,acad:E.acad,name:name,year:year,phone:phone,idNo:idNo,shirt:shirt,fileData:d})}).then(function(r){return r.json();});
   }).then(function(res){
     busy=false; b.disabled=false; b.innerHTML='<i class="fas fa-paper-plane"></i> إرسال';
     var m=document.getElementById('msg'); m.style.display='block';

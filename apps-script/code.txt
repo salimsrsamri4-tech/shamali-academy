@@ -571,7 +571,7 @@ function makeDocsPrivate() {
 // ===== روابط المشاركين في البطولات: اسم ثلاثي + سنة ميلاد + جواز/شهادة ميلاد =====
 // رابط مستقل لكل بطولة. المرفقات خاصة، ولا تُقرأ الورقة مباشرة؛ الإدارة تراها عبر entryList/entryDoc.
 var ENTRY_SHEET = 'مشاركو البطولات';
-var ENTRY_COLS = ['التاريخ', 'معرف الرابط', 'اسم البطولة', 'الأكاديمية', 'الاسم الثلاثي', 'سنة الميلاد', 'واتساب ولي الأمر', 'المرفق'];
+var ENTRY_COLS = ['التاريخ', 'معرف الرابط', 'اسم البطولة', 'الأكاديمية', 'الاسم الثلاثي', 'سنة الميلاد', 'واتساب ولي الأمر', 'المرفق', 'رقم الهوية', 'رقم القميص'];
 
 function _entryText(v, max) {
   return String(v == null ? '' : v).replace(/[<>]/g, '').replace(/^[=+\-@]+/, '').replace(/\s+/g, ' ').trim().substring(0, max);
@@ -580,7 +580,7 @@ function _entryText(v, max) {
 function _entrySheet() {
   var ss = SpreadsheetApp.openById(SPREADSHEET_ID);
   var sh = ss.getSheetByName(ENTRY_SHEET) || ss.insertSheet(ENTRY_SHEET);
-  if (sh.getLastRow() < 1) { _ensureCols(sh, ENTRY_COLS.length); sh.getRange(1, 1, 1, ENTRY_COLS.length).setValues([ENTRY_COLS]); }
+  if (sh.getLastRow() < 1 || sh.getLastColumn() < ENTRY_COLS.length) { _ensureCols(sh, ENTRY_COLS.length); sh.getRange(1, 1, 1, ENTRY_COLS.length).setValues([ENTRY_COLS]); }
   return sh;
 }
 
@@ -588,6 +588,7 @@ function _entrySubmit(body) {
   var eid = _entryText(body.eid, 40), title = _entryText(body.title, 80), acad = _entryText(body.acad, 80);
   var name = _entryText(body.name, 80), year = String(body.year || '').trim();
   var phone = _digits(body.phone).substring(0, 15);
+  var idNo = _entryText(body.idNo, 30), shirt = _digits(body.shirt).substring(0, 3);
   if (!eid || !title) return _docReply(false, 'رابط غير صحيح');
   var words = name.split(' ').filter(function(w) { return w.length > 1; });
   if (words.length < 3) return _docReply(false, 'اكتب الاسم الثلاثي كاملاً');
@@ -607,7 +608,7 @@ function _entrySubmit(body) {
   var blob = Utilities.newBlob(Utilities.base64Decode(b64), mime, 'entry_' + eid + '_' + Date.now());
   var file = DriveApp.getFolderById(DRIVE_FOLDER_ID).createFile(blob);   // خاص: بلا مشاركة
   var sh = _entrySheet();
-  var row = [new Date(), eid, title, acad, name, year, phone, 'https://drive.google.com/file/d/' + file.getId() + '/view'];
+  var row = [new Date(), eid, title, acad, name, year, phone, 'https://drive.google.com/file/d/' + file.getId() + '/view', idNo, shirt];
   _ensureCols(sh, ENTRY_COLS.length);
   sh.getRange(sh.getLastRow() + 1, 1, 1, row.length).setValues([row]);
   cache.put(ck, String(parseInt(cache.get(ck) || '0', 10) + 1), 3600);
@@ -638,6 +639,7 @@ function _entryList(p) {
     var d = r['التاريخ'];
     return {row: r.row, eid: r['معرف الرابط'], title: r['اسم البطولة'], acad: r['الأكاديمية'],
       name: r['الاسم الثلاثي'], year: String(r['سنة الميلاد']), phone: String(r['واتساب ولي الأمر'] || ''),
+      idNo: String(r['رقم الهوية'] || ''), shirt: String(r['رقم القميص'] || ''),
       has: !!r['المرفق'], date: d instanceof Date ? d.toISOString() : String(d)};
   });
   return _docReply(true, '', {rows: rows});
