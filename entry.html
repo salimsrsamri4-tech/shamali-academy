@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light only">
+<meta name="theme-color" content="#ffffff">
+<title>تسجيل مشارك في بطولة</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{background:#f8fafc;}
+body{font-family:'Cairo',sans-serif;color:#0f172a;direction:rtl;}
+
+/* هيدر */
+.hero{background:#ffffff;color:#0f172a;position:relative;overflow:hidden;padding-bottom:36px;border-bottom:1px solid #e2e8f0;}
+.hero-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 30%;opacity:.08;}
+.hero-overlay{position:absolute;inset:0;background:linear-gradient(160deg,rgba(255,255,255,.9),rgba(255,255,255,.97));}
+.nav{position:relative;z-index:2;display:flex;justify-content:space-between;align-items:center;padding:18px 24px;border-bottom:1px solid #e2e8f0;}
+.nav-brand{display:flex;align-items:center;gap:10px;}
+.nav-brand img{width:40px;height:40px;border-radius:50%;object-fit:contain;background:#fff;padding:3px;border:1px solid #e2e8f0;}
+.nav-brand-text .name{font-size:15px;font-weight:900;color:#0f172a;}
+.nav-brand-text .sub{font-size:10px;color:#94a3b8;}
+.nav-back{background:#f8fafc;border:1px solid #e2e8f0;color:#334155;padding:8px 16px;border-radius:20px;font-size:12px;font-weight:700;cursor:pointer;font-family:'Cairo',sans-serif;text-decoration:none;display:inline-flex;align-items:center;gap:6px;}
+.nav-back:hover{background:#f1f5f9;}
+
+.hero-body{position:relative;z-index:2;text-align:center;padding:34px 20px 6px;}
+.hero-icon{font-size:38px;margin-bottom:8px;}
+.hero-title{font-size:clamp(19px,5vw,28px);font-weight:900;color:#0f172a;line-height:1.4;}
+.hero-title span{color:#b8962f;}
+.hero-sub{font-size:13px;color:#64748b;max-width:520px;margin:10px auto 0;line-height:1.9;}
+.hero-tags{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:16px;}
+.hero-tag{background:#fdf8ec;border:1px solid #ecd692;color:#b8962f;padding:5px 14px;border-radius:20px;font-size:11px;font-weight:700;}
+
+/* المحتوى */
+.wrap{max-width:640px;margin:-20px auto 0;padding:0 16px 40px;position:relative;z-index:3;}
+.card{background:#fff;border-radius:18px;padding:24px 22px;box-shadow:0 10px 30px rgba(15,23,42,.1);border:1px solid #e2e8f0;}
+.fld{margin-bottom:16px;}
+.lbl{font-size:12px;color:#334155;font-weight:800;display:block;margin-bottom:7px;}
+.lbl i{color:#b8962f;width:16px;text-align:center;}
+.req{color:#b8962f;}
+.hint{font-size:10px;color:#94a3b8;margin-top:5px;line-height:1.6;}
+.inp,.sel,.txt{width:100%;border:1.5px solid #e2e8f0;border-radius:10px;padding:11px 13px;font-family:'Cairo',sans-serif;font-size:13px;background:#f8fafc;color:#0f172a;}
+.inp:focus,.sel:focus,.txt:focus{outline:none;border-color:#d4af37;background:#fff;}
+.r2{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+@media(max-width:480px){.r2{grid-template-columns:1fr;}}
+
+.cat-badge{display:none;margin-top:8px;background:#f0fdf4;border:1.5px solid #86efac;border-radius:10px;padding:9px 12px;font-size:12px;font-weight:800;color:#15803d;align-items:center;gap:8px;}
+.cat-badge.show{display:flex;}
+
+.type-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.type-btn{border:1.5px solid #e2e8f0;background:#f8fafc;border-radius:10px;padding:12px 8px;text-align:center;font-size:12px;font-weight:800;color:#475569;cursor:pointer;font-family:'Cairo',sans-serif;}
+.type-btn .ic{font-size:20px;display:block;margin-bottom:4px;}
+.type-btn.on{border-color:#d4af37;background:#fdf8ec;color:#b8962f;}
+
+.upl-box{display:block;border:2px dashed #cbd5e1;border-radius:12px;padding:20px;text-align:center;cursor:pointer;background:#f8fafc;}
+.upl-box i{font-size:26px;color:#b8962f;margin-bottom:6px;display:block;}
+.upl-box .t{font-size:13px;font-weight:700;color:#475569;}
+.upl-box .s{font-size:10px;color:#94a3b8;margin-top:3px;}
+.upl-preview{display:none;align-items:center;gap:10px;background:#f0fdf4;border:1.5px solid #86efac;border-radius:10px;padding:10px;margin-bottom:8px;}
+.upl-preview.show{display:flex;}
+.upl-preview img{width:52px;height:52px;object-fit:cover;border-radius:8px;border:1px solid #e2e8f0;background:#fff;}
+.upl-preview .ok{font-size:12px;font-weight:700;color:#16a34a;}
+.upl-preview button{font-size:11px;color:#64748b;background:none;border:none;cursor:pointer;padding:0;font-family:'Cairo',sans-serif;}
+
+.btn-send{width:100%;background:linear-gradient(135deg,#d4af37,#b8962f);color:#1e293b;border:none;padding:15px;font-size:15px;font-weight:900;border-radius:12px;cursor:pointer;font-family:'Cairo',sans-serif;display:flex;align-items:center;justify-content:center;gap:8px;}
+.btn-send:disabled{opacity:.65;cursor:default;}
+.btn-send:hover:not(:disabled){transform:translateY(-1px);}
+
+.al{padding:12px 14px;border-radius:10px;font-size:12px;font-weight:700;margin-top:14px;}
+.al-ok{background:#f0fdf4;border:1.5px solid #86efac;color:#15803d;}
+.al-err{background:#fef2f2;border:1.5px solid #fca5a5;color:#dc2626;}
+.al-warn{background:#fffbeb;border:1.5px solid #fcd34d;color:#92400e;}
+
+.note{font-size:11px;color:#94a3b8;text-align:center;margin-top:14px;line-height:1.8;}
+
+footer{background:#ffffff;border-top:1px solid #e2e8f0;padding:26px 24px;text-align:center;margin-top:8px;}
+footer p{font-size:12px;color:#94a3b8;}
+footer span{color:#b8962f;font-weight:700;}
+footer a{color:#16a34a;text-decoration:none;font-weight:700;}
+</style>
+</head>
+<body>
+<div class="hero">
+  <img src="hero.jpg" class="hero-img" alt="">
+  <div class="hero-overlay"></div>
+  <nav class="nav">
+    <div class="nav-brand">
+      <img src="logo.jpg" alt="شعار الأكاديمية">
+      <div class="nav-brand-text"><div class="name" id="acadName">الأكاديمية</div><div class="sub">منصة توفه | الكابتن الصغير</div></div>
+    </div>
+  </nav>
+  <div class="hero-body">
+    <div class="hero-icon">🏆</div>
+    <div class="hero-title">تسجيل المشاركين في <span id="tTitle">البطولة</span></div>
+    <div class="hero-sub">سجّل الاسم الثلاثي وسنة الميلاد وأرفق جواز السفر أو شهادة الميلاد. يستغرق دقيقة واحدة.</div>
+  </div>
+</div>
+<div class="wrap">
+  <div class="card" id="box">
+    <div class="fld">
+      <label class="lbl"><i class="fas fa-user"></i> الاسم الثلاثي للاعب <span class="req">*</span></label>
+      <input id="pName" type="text" class="inp" placeholder="مثال: محمد سالم راشد الشمالي" autocomplete="off">
+    </div>
+    <div class="fld">
+      <label class="lbl"><i class="fas fa-cake-candles"></i> سنة الميلاد <span class="req">*</span></label>
+      <input id="pYear" type="text" inputmode="numeric" maxlength="4" class="inp" placeholder="مثال: 2015">
+    </div>
+    <div class="fld">
+      <label class="lbl"><i class="fab fa-whatsapp"></i> واتساب ولي الأمر <span style="color:#94a3b8;font-weight:600;">(اختياري)</span></label>
+      <input id="pPhone" type="tel" class="inp" placeholder="968XXXXXXXX">
+    </div>
+    <div class="fld">
+      <label class="lbl"><i class="fas fa-passport"></i> جواز السفر أو شهادة الميلاد <span class="req">*</span></label>
+      <div class="upl-preview" id="prev"><img id="prevImg" alt=""><div><div class="ok">✅ تم اختيار الملف</div><button type="button" onclick="clearFile()">تغيير</button></div></div>
+      <label class="upl-box" id="uplBox"><i class="fas fa-cloud-arrow-up"></i><div class="t">اضغط لاختيار صورة أو PDF</div><div class="s">يراه مسؤولو الأكاديمية فقط</div>
+        <input id="pFile" type="file" accept="image/*,application/pdf" style="display:none" onchange="onFile(this)"></label>
+    </div>
+    <button class="btn-send" id="send" onclick="send()"><i class="fas fa-paper-plane"></i> إرسال</button>
+    <div id="msg"></div>
+    <div class="note">إذا كان لديك أكثر من لاعب، سجّل كل لاعب على حدة بعد الإرسال.</div>
+  </div>
+</div>
+<footer><p>منصة <span>توفه | الكابتن الصغير</span></p></footer>
+<script>
+var GAS = "https://script.google.com/macros/s/AKfycbxd35dbSXb3rnB-JTHr2wRCnEvqmDkqz1kxLO3tJiwrp4EQYlv76oImk0GeNCccjIPX/exec";
+var q = new URLSearchParams(location.search);
+var E = {id:(q.get('entry')||'').replace(/[^\w-]/g,'').substring(0,40), title:(q.get('t')||'').substring(0,80), acad:(q.get('a')||'').substring(0,80)};
+document.getElementById('tTitle').textContent = E.title || 'البطولة';
+if(E.acad) document.getElementById('acadName').textContent = E.acad;
+if(E.title) document.title = 'تسجيل المشاركين - ' + E.title;
+if(!E.id || !E.title){ document.getElementById('box').innerHTML = '<div class="al al-err">الرابط غير صحيح، اطلب رابطاً جديداً من الأكاديمية.</div>'; }
+var busy = false;
+function clearFile(){ var f=document.getElementById('pFile'); f.value=''; document.getElementById('prev').classList.remove('show'); document.getElementById('uplBox').style.display='block'; }
+function onFile(inp){
+  var f = inp.files[0]; if(!f) return;
+  var pv = document.getElementById('prev'), img = document.getElementById('prevImg');
+  img.src = /^image\//.test(f.type) ? URL.createObjectURL(f) : 'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="52" height="52"><rect width="52" height="52" fill="#fee2e2"/><text x="26" y="32" font-size="14" text-anchor="middle" fill="#b91c1c">PDF</text></svg>');
+  pv.classList.add('show'); document.getElementById('uplBox').style.display='none';
+}
+function show(cls, t){ var m=document.getElementById('msg'); m.className='al '+cls; m.textContent=t; }
+function toData(f){ return new Promise(function(res){ var r=new FileReader(); r.onload=function(e){res(e.target.result);}; r.readAsDataURL(f); }); }
+function shrink(d){ return new Promise(function(res){ var i=new Image(); i.onload=function(){ var s=Math.min(1600/i.width,1600/i.height,1), c=document.createElement('canvas'); c.width=Math.round(i.width*s); c.height=Math.round(i.height*s); c.getContext('2d').drawImage(i,0,0,c.width,c.height); res(c.toDataURL('image/jpeg',0.8)); }; i.onerror=function(){res(d);}; i.src=d; }); }
+function send(){
+  if(busy) return;
+  var name = document.getElementById('pName').value.replace(/\s+/g,' ').trim();
+  var year = document.getElementById('pYear').value.replace(/[٠-٩]/g,function(d){return d.charCodeAt(0)-1632;}).trim();
+  var phone = document.getElementById('pPhone').value.trim();
+  var f = document.getElementById('pFile').files[0];
+  if(name.split(' ').filter(function(w){return w.length>1;}).length<3){ show('al-warn','اكتب الاسم الثلاثي كاملاً'); return; }
+  if(!/^\d{4}$/.test(year) || +year<1990 || +year>new Date().getFullYear()){ show('al-warn','سنة الميلاد غير صحيحة'); return; }
+  if(!f){ show('al-warn','أرفق جواز السفر أو شهادة الميلاد'); return; }
+  var img = /^image\//.test(f.type);
+  if(!img && f.type!=='application/pdf'){ show('al-warn','اختر صورة أو ملف PDF'); return; }
+  if(f.size>8*1024*1024){ show('al-warn','حجم الملف كبير (الحد 8MB)'); return; }
+  busy=true; var b=document.getElementById('send'); b.disabled=true; b.textContent='جاري الإرسال...'; show('al-ok','');document.getElementById('msg').style.display='none';
+  toData(f).then(function(d){ return img ? shrink(d) : d; }).then(function(d){
+    return fetch(GAS,{method:'POST',body:JSON.stringify({action:'entrySubmit',eid:E.id,title:E.title,acad:E.acad,name:name,year:year,phone:phone,fileData:d})}).then(function(r){return r.json();});
+  }).then(function(res){
+    busy=false; b.disabled=false; b.innerHTML='<i class="fas fa-paper-plane"></i> إرسال';
+    var m=document.getElementById('msg'); m.style.display='block';
+    if(res && res.ok){
+      document.getElementById('box').innerHTML='<div style="text-align:center;padding:18px 6px;"><div style="font-size:56px;">✅</div><div style="font-size:17px;font-weight:900;color:#16a34a;margin:8px 0;"></div><div style="font-size:13px;color:#64748b;line-height:1.9;">وصلت بيانات اللاعب ومرفقه إلى الأكاديمية.<br>لتسجيل لاعب آخر اضغط الزر أدناه.</div><button class="btn-send" style="margin-top:16px;" onclick="location.reload()">تسجيل لاعب آخر</button></div>';
+      document.querySelector('#box div div:nth-child(2)').textContent='تم تسجيل '+name;
+    } else { show('al-err',(res&&res.msg)||'تعذّر الإرسال، حاول مرة أخرى'); }
+  }).catch(function(){ busy=false; b.disabled=false; b.innerHTML='<i class="fas fa-paper-plane"></i> إرسال'; var m=document.getElementById('msg'); m.style.display='block'; show('al-err','خطأ في الاتصال، حاول مرة أخرى'); });
+}
+</script>
+</body>
+</html>

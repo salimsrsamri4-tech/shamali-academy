@@ -9979,7 +9979,7 @@ function submitEntry(){
 
 function renderEntries(){
   var el = document.getElementById('content');
-  var base = location.origin + location.pathname;
+  var base = location.origin + location.pathname.replace(/[^\/]*$/, '') + 'entry.html';
   el.innerHTML = '<div class="ldg"><span class="sp"></span></div>';
   _gasPrivate({action:'entryList'}).then(function(res){
     var rows = (res && res.ok) ? res.rows : [];
@@ -10019,8 +10019,8 @@ function makeEntryLink(){
   var t = (document.getElementById('ev_title').value||'').trim();
   if(!t){ alert('اكتب اسم البطولة'); return; }
   var id = 'E' + Date.now().toString(36);
-  var link = location.origin + location.pathname + '?entry='+id+'&t='+encodeURIComponent(t)+'&a='+encodeURIComponent(_acN());
-  var msg = '🏆 *'+t+'*\n\nيرجى تسجيل بيانات اللاعب عبر الرابط (الاسم الثلاثي + سنة الميلاد + جواز السفر أو شهادة الميلاد):\n'+link;
+  var link = location.origin + location.pathname.replace(/[^\/]*$/, '') + 'entry.html?entry='+id+'&t='+encodeURIComponent(t)+'&a='+encodeURIComponent(_acN());
+  var msg = '🏆 *'+t+'*\n\nيرجى من أولياء الأمور تسجيل الأبطال عن طريق الرابط المرفق للأسماء الموضحة أعلاه.\nالمطلوب: الاسم الثلاثي + سنة الميلاد + جواز السفر أو شهادة الميلاد:\n'+link;
   document.getElementById('ev_out').innerHTML =
     '<div style="margin-top:10px;background:#f0fdf4;border-radius:10px;padding:10px;font-size:11px;word-break:break-all;direction:ltr;text-align:left;">'+esc(link)+'</div>'+
     '<div style="display:flex;gap:6px;margin-top:8px;">'+
