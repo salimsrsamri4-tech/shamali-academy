@@ -92,6 +92,8 @@ function doGet(e) {
   if (action === 'parentLookup') return _parentLookup(p);
   if (action === 'regCheck') return _regCheck(p);
   if (action === 'docView') return _docView(p);
+  if (action === 'entryList') return _entryList(p);
+  if (action === 'entryDoc') return _entryDoc(p);
   return json({status:'error', message:'Unknown action'});
 }
 
@@ -121,6 +123,7 @@ function _readRows(ss, sheetName, p) {
     headers.forEach(function(h,j){ row[h] = data[i][j]; });
     rows.push(row);
   }
+  if (sheetName === ENTRY_SHEET) return [];
   rows = _redact(sheetName, rows, p.token);
   if (sheetName === JOIN_SHEET) rows = _hideJoinPersonal(rows, p.token);
   if (p.acad) rows = _acadFilter(sheetName, rows, String(p.acad).trim());
@@ -243,6 +246,10 @@ function doPost(e) {
   if (action === 'delete') {
     var val = body.value !== undefined ? body.value : body.idVal;
     return _guardDelete(ss, sheetName, body.column || body.idCol || 'id', val, body.token);
+  }
+  if (action === 'entrySubmit') {
+    try { return _entrySubmit(body); }
+    catch (err) { return _docReply(false, 'خطأ في الخادم: ' + String(err && err.message || err)); }
   }
   if (action === 'attachDoc') {
     try { return _attachDoc(body); }
@@ -559,4 +566,93 @@ function makeDocsPrivate() {
     });
   });
   Logger.log('تم جعل ' + done + ' ملفاً خاصاً' + (failed ? '، وتعذّر ' + failed : ''));
+}
+
+// ===== روابط المشاركين في البطولات: اسم ثلاثي + سنة ميلاد + جواز/شهادة ميلاد =====
+// رابط مستقل لكل بطولة. المرفقات خاصة، ولا تُقرأ الورقة مباشرة؛ الإدارة تراها عبر entryList/entryDoc.
+var ENTRY_SHEET = 'مشاركو البطولات';
+var ENTRY_COLS = ['التاريخ', 'معرف الرابط', 'اسم البطولة', 'الأكاديمية', 'الاسم الثلاثي', 'سنة الميلاد', 'واتساب ولي الأمر', 'المرفق'];
+
+function _entryText(v, max) {
+  return String(v == null ? '' : v).replace(/[<>]/g, '').replace(/^[=+\-@]+/, '').replace(/\s+/g, ' ').trim().substring(0, max);
+}
+
+function _entrySheet() {
+  var ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+  var sh = ss.getSheetByName(ENTRY_SHEET) || ss.insertSheet(ENTRY_SHEET);
+  if (sh.getLastRow() < 1) { _ensureCols(sh, ENTRY_COLS.length); sh.getRange(1, 1, 1, ENTRY_COLS.length).setValues([ENTRY_COLS]); }
+  return sh;
+}
+
+function _entrySubmit(body) {
+  var eid = _entryText(body.eid, 40), title = _entryText(body.title, 80), acad = _entryText(body.acad, 80);
+  var name = _entryText(body.name, 80), year = String(body.year || '').trim();
+  var phone = _digits(body.phone).substring(0, 15);
+  if (!eid || !title) return _docReply(false, 'رابط غير صحيح');
+  var words = name.split(' ').filter(function(w) { return w.length > 1; });
+  if (words.length < 3) return _docReply(false, 'اكتب الاسم الثلاثي كاملاً');
+  var y = parseInt(year, 10), thisYear = new Date().getFullYear();
+  if (!/^\d{4}$/.test(year) || y < 1990 || y > thisYear) return _docReply(false, 'سنة الميلاد غير صحيحة');
+
+  var cache = CacheService.getScriptCache(), ck = 'ent_' + eid;
+  if (parseInt(cache.get(ck) || '0', 10) >= 300) return _docReply(false, '⏳ تجاوز الرابط الحد المسموح، حاول لاحقاً');
+
+  var raw = String(body.fileData || '');
+  var m = raw.match(/^data:([\w.+\/-]+);base64,/);
+  var mime = m ? m[1].toLowerCase() : '';
+  var b64 = m ? raw.slice(m[0].length) : '';
+  if (!_okMime(mime)) return _docReply(false, 'أرفق صورة أو ملف PDF لجواز السفر أو شهادة الميلاد');
+  if (!b64 || b64.length > DOC_MAX_B64) return _docReply(false, 'حجم الملف كبير جداً');
+
+  var blob = Utilities.newBlob(Utilities.base64Decode(b64), mime, 'entry_' + eid + '_' + Date.now());
+  var file = DriveApp.getFolderById(DRIVE_FOLDER_ID).createFile(blob);   // خاص: بلا مشاركة
+  var sh = _entrySheet();
+  var row = [new Date(), eid, title, acad, name, year, phone, 'https://drive.google.com/file/d/' + file.getId() + '/view'];
+  _ensureCols(sh, ENTRY_COLS.length);
+  sh.getRange(sh.getLastRow() + 1, 1, 1, row.length).setValues([row]);
+  cache.put(ck, String(parseInt(cache.get(ck) || '0', 10) + 1), 3600);
+  return _docReply(true, '');
+}
+
+function _entryAdmin(p) {
+  var s = _session(p.token);
+  return (s && (s.role === 'admin' || s.role === 'super')) ? s : null;
+}
+
+function _entryRows(s) {
+  var sh = SpreadsheetApp.openById(SPREADSHEET_ID).getSheetByName(ENTRY_SHEET);
+  if (!sh || sh.getLastRow() < 2) return [];
+  var data = sh.getDataRange().getValues(), h = data[0], out = [];
+  for (var i = 1; i < data.length; i++) {
+    var r = {row: i + 1};
+    h.forEach(function(c, j) { r[c] = data[i][j]; });
+    if (s.role === 'super' || _acadMatch(r['الأكاديمية'], s.name)) out.push(r);
+  }
+  return out;
+}
+
+function _entryList(p) {
+  var s = _entryAdmin(p);
+  if (!s) return _docReply(false, 'صلاحية المدير مطلوبة');
+  var rows = _entryRows(s).map(function(r) {
+    var d = r['التاريخ'];
+    return {row: r.row, eid: r['معرف الرابط'], title: r['اسم البطولة'], acad: r['الأكاديمية'],
+      name: r['الاسم الثلاثي'], year: String(r['سنة الميلاد']), phone: String(r['واتساب ولي الأمر'] || ''),
+      has: !!r['المرفق'], date: d instanceof Date ? d.toISOString() : String(d)};
+  });
+  return _docReply(true, '', {rows: rows});
+}
+
+function _entryDoc(p) {
+  var s = _entryAdmin(p);
+  if (!s) return _docReply(false, 'صلاحية المدير مطلوبة');
+  var n = parseInt(p.row, 10), hit = null;
+  _entryRows(s).forEach(function(r) { if (r.row === n) hit = r; });
+  if (!hit) return _docReply(false, 'غير موجود');
+  var id = _driveId(hit['المرفق']);
+  if (!id) return _docReply(false, 'لا يوجد مرفق');
+  try {
+    var blob = DriveApp.getFileById(id).getBlob();
+    return _docReply(true, '', {mime: blob.getContentType(), data: Utilities.base64Encode(blob.getBytes())});
+  } catch (e) { return _docReply(false, 'تعذّر فتح الملف'); }
 }

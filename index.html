@@ -330,6 +330,7 @@ window.addEventListener('load',function(){
     <div class="sb-sec" style="color:rgba(212,175,55,.5);">لوحة الإدارة</div>
     <button class="sb-btn gold" data-page="dashboard" data-pg="dashboard"><i class="fas fa-chart-bar"></i> الإحصائيات</button>
     <button class="sb-btn gold" data-page="players" data-pg="players"><i class="fas fa-users"></i> اللاعبون</button>
+    <button class="sb-btn gold" data-page="entries" data-pg="entries"><i class="fas fa-passport"></i> مشاركو البطولات</button>
     <button class="sb-btn gold" data-page="att" data-pg="att"><i class="fas fa-clipboard-user"></i> الحضور</button>
     <button class="sb-btn gold" data-page="awd" data-pg="awd"><i class="fas fa-trophy"></i> التكريم</button>
     <button class="sb-btn gold" data-page="coaches" data-pg="coaches"><i class="fas fa-id-card"></i> المدربون</button>
@@ -3944,6 +3945,8 @@ function _renderPageNow(page) {
     case 'adminlogin': renderAdminLogin(); break;
     case 'dashboard': renderDashboard(); break;
     case 'players': renderPlayers(); break;
+    case 'entry_form': renderEntryForm(); break;
+    case 'entries': renderEntries(); break;
     case 'att': renderAttAdmin(); break; case 'att_old':renderAtt(); break;
     case 'awd': renderAwd(); break;
     case 'coaches': renderCoaches(); break;
@@ -7545,6 +7548,11 @@ var _currentTournament = null;
   var acid   = params.get('acad');
   var manage = params.get('manage');
   var page   = params.get('page');
+  var entry  = params.get('entry');
+  if(entry){
+    window._entry = {id: entry.replace(/[^\w-]/g,'').substring(0,40), title: (params.get('t')||'').substring(0,80), acad: (params.get('a')||'').substring(0,80)};
+    window.addEventListener('load', function(){ setTimeout(function(){ go('entry_form'); }, 500); });
+  }
   if(page==='academies'){
     window.addEventListener('load', function(){
       setTimeout(function(){ go('acad_list'); }, 500);
@@ -9913,6 +9921,144 @@ function pickParentDoc(i){
 }
 
 // المستندات الخاصة تُجلب من السكربت بصلاحية المدير ثم تُعرض داخل المنصة
+// ===== روابط المشاركين في البطولات =====
+function renderEntryForm(){
+  var e = window._entry || {};
+  var el = document.getElementById('content');
+  if(!e.id || !e.title){ el.innerHTML = '<div class="card"><div class="al al-warn">رابط غير صحيح</div></div>'; return; }
+  el.innerHTML =
+    '<div style="background:linear-gradient(135deg,#0f172a,#1e3a5f);padding:22px 16px;text-align:center;">'+
+      '<div style="font-size:30px;">🏆</div>'+
+      '<div style="font-size:18px;font-weight:900;color:#fff;margin-top:4px;">'+esc(e.title)+'</div>'+
+      (e.acad?'<div style="font-size:12px;color:#d4af37;margin-top:3px;">'+esc(e.acad)+'</div>':'')+
+      '<div style="font-size:12px;color:rgba(255,255,255,.7);margin-top:6px;">تسجيل المشاركين</div>'+
+    '</div>'+
+    '<div style="padding:16px;max-width:480px;margin:0 auto;" id="entryBox">'+
+      '<div style="background:#fff;border-radius:14px;padding:16px;box-shadow:0 2px 10px rgba(0,0,0,.07);display:flex;flex-direction:column;gap:12px;">'+
+        '<div><label class="lbl">الاسم الثلاثي للاعب *</label><input class="inp" id="en_name" placeholder="مثال: سعيد بن تيم العامري"></div>'+
+        '<div><label class="lbl">سنة الميلاد *</label><input class="inp" id="en_year" type="tel" inputmode="numeric" maxlength="4" placeholder="مثال: 2015"></div>'+
+        '<div><label class="lbl">واتساب ولي الأمر <span style="color:#16a34a;font-weight:700;">(اختياري)</span></label><input class="inp" id="en_phone" type="tel" placeholder="968XXXXXXXX"></div>'+
+        '<div><label class="lbl">جواز السفر أو شهادة الميلاد * <span style="color:#b81d22;font-weight:500;">(صورة أو PDF)</span></label>'+
+          '<input class="inp" id="en_file" type="file" accept="image/*,application/pdf" style="font-size:12px;padding:8px;border-color:#b81d22;"></div>'+
+        '<button id="en_btn" onclick="submitEntry()" style="background:linear-gradient(135deg,#b81d22,#7a1015);color:#fff;border:none;border-radius:12px;padding:14px;font-size:15px;font-weight:900;cursor:pointer;font-family:Cairo,sans-serif;">إرسال</button>'+
+        '<div style="font-size:11px;color:#64748b;text-align:center;">المرفق يراه مسؤولو الأكاديمية فقط</div>'+
+      '</div></div>';
+}
+
+function submitEntry(){
+  var e = window._entry || {};
+  var name = (document.getElementById('en_name').value||'').replace(/\s+/g,' ').trim();
+  var year = (document.getElementById('en_year').value||'').replace(/[٠-٩]/g,function(d){return d.charCodeAt(0)-1632;}).trim();
+  var phone = (document.getElementById('en_phone').value||'').trim();
+  var f = document.getElementById('en_file').files[0];
+  if(name.split(' ').filter(function(w){return w.length>1;}).length < 3){ alert('اكتب الاسم الثلاثي كاملاً'); return; }
+  if(!/^\d{4}$/.test(year) || +year < 1990 || +year > new Date().getFullYear()){ alert('سنة الميلاد غير صحيحة'); return; }
+  if(!f){ alert('أرفق جواز السفر أو شهادة الميلاد'); return; }
+  var isImg = /^image\//.test(f.type);
+  if(!isImg && f.type !== 'application/pdf'){ alert('اختر صورة أو ملف PDF'); return; }
+  if(f.size > 8*1024*1024){ alert('حجم الملف كبير (الحد 8MB)'); return; }
+  if(window._entryBusy) return; window._entryBusy = true;
+  var btn = document.getElementById('en_btn'); btn.disabled = true; btn.textContent = 'جاري الإرسال...';
+  fileToBase64(f).then(function(b64){ return isImg ? compressImageB64(b64, 1600, 1600, 0.8) : b64; }).then(function(data){
+    return fetch(PLATFORM.CENTRAL_GAS, {method:'POST', body: JSON.stringify({action:'entrySubmit', eid:e.id, title:e.title, acad:e.acad, name:name, year:year, phone:phone, fileData:data})})
+      .then(function(r){ return r.json(); });
+  }).then(function(res){
+    window._entryBusy = false;
+    if(res && res.ok){
+      document.getElementById('entryBox').innerHTML =
+        '<div style="text-align:center;padding:30px 10px;"><div style="font-size:60px;">✅</div>'+
+        '<div style="font-size:17px;font-weight:900;color:#16a34a;margin:8px 0;">تم تسجيل '+esc(name)+'</div>'+
+        '<div style="font-size:13px;color:#64748b;line-height:1.8;">وصلت بياناتك ومرفقك إلى '+esc(e.acad||'الأكاديمية')+'.<br>يمكنك إغلاق الصفحة.</div>'+
+        '<button onclick="renderEntryForm()" style="margin-top:16px;background:#f1f5f9;border:none;border-radius:10px;padding:10px 18px;font-weight:800;font-family:Cairo,sans-serif;cursor:pointer;">تسجيل لاعب آخر</button></div>';
+    } else {
+      btn.disabled = false; btn.textContent = 'إرسال';
+      alert((res && res.msg) || 'تعذّر الإرسال، حاول مرة أخرى');
+    }
+  }).catch(function(){ window._entryBusy = false; btn.disabled = false; btn.textContent = 'إرسال'; alert('خطأ في الاتصال، حاول مرة أخرى'); });
+}
+
+function renderEntries(){
+  var el = document.getElementById('content');
+  var base = location.origin + location.pathname;
+  el.innerHTML = '<div class="ldg"><span class="sp"></span></div>';
+  _gasPrivate({action:'entryList'}).then(function(res){
+    var rows = (res && res.ok) ? res.rows : [];
+    window._entryRows = rows;
+    var groups = {};
+    rows.forEach(function(r){ (groups[r.eid] = groups[r.eid] || {title:r.title, eid:r.eid, items:[]}).items.push(r); });
+    var html = '<div style="padding:14px;display:flex;flex-direction:column;gap:12px;">'+
+      '<div style="background:#fff;border-radius:14px;padding:14px;box-shadow:0 2px 10px rgba(0,0,0,.06);">'+
+        '<div style="font-size:14px;font-weight:900;margin-bottom:8px;">🏆 إنشاء رابط مشاركين لبطولة</div>'+
+        '<input class="inp" id="ev_title" placeholder="اسم البطولة (مثال: بطولة الصداقة)">'+
+        '<button onclick="makeEntryLink()" style="margin-top:8px;width:100%;background:#b81d22;color:#fff;border:none;border-radius:10px;padding:11px;font-weight:900;font-family:Cairo,sans-serif;cursor:pointer;">إنشاء الرابط</button>'+
+        '<div id="ev_out"></div></div>';
+    if(res && !res.ok) html += '<div class="al al-warn">'+esc(res.msg||'تعذّر التحميل')+'</div>';
+    Object.keys(groups).forEach(function(k){
+      var g = groups[k];
+      var link = base+'?entry='+encodeURIComponent(g.eid)+'&t='+encodeURIComponent(g.title)+'&a='+encodeURIComponent(g.items[0].acad||'');
+      html += '<div style="background:#fff;border-radius:14px;padding:14px;box-shadow:0 2px 10px rgba(0,0,0,.06);">'+
+        '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">'+
+          '<div style="font-size:14px;font-weight:900;">'+esc(g.title)+'</div>'+
+          '<span style="background:#eff6ff;color:#1d4ed8;border-radius:20px;padding:2px 10px;font-size:11px;font-weight:800;">'+g.items.length+' مشارك</span></div>'+
+        '<div style="display:flex;gap:6px;margin-bottom:8px;">'+
+          '<button onclick="copyEntryList(\''+esc(g.eid)+'\')" style="flex:1;background:#1e3a5f;color:#fff;border:none;border-radius:8px;padding:8px;font-size:11px;font-weight:800;font-family:Cairo,sans-serif;cursor:pointer;">📋 نسخ القائمة</button>'+
+          '<button onclick="copyText(\''+esc(link)+'\')" style="flex:1;background:#64748b;color:#fff;border:none;border-radius:8px;padding:8px;font-size:11px;font-weight:800;font-family:Cairo,sans-serif;cursor:pointer;">🔗 نسخ الرابط</button></div>'+
+        g.items.map(function(r,i){
+          return '<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid #f1f5f9;font-size:12px;">'+
+            '<div style="flex:1;"><b>'+(i+1)+'. '+esc(r.name)+'</b><div style="color:#64748b;font-size:11px;">'+esc(r.year)+(r.phone?' · '+esc(r.phone):'')+'</div></div>'+
+            (r.has?'<button onclick="viewEntryDoc('+r.row+',this)" style="background:none;border:none;color:#2563eb;font-weight:800;font-family:Cairo,sans-serif;cursor:pointer;">عرض المرفق</button>':'<span style="color:#c2410c;">بلا مرفق</span>')+
+          '</div>';
+        }).join('')+'</div>';
+    });
+    if(!Object.keys(groups).length) html += '<div style="text-align:center;color:#64748b;font-size:13px;padding:20px;">لا يوجد مشاركون بعد. أنشئ رابطاً وأرسله لأولياء الأمور.</div>';
+    el.innerHTML = html + '</div>';
+  });
+}
+
+function makeEntryLink(){
+  var t = (document.getElementById('ev_title').value||'').trim();
+  if(!t){ alert('اكتب اسم البطولة'); return; }
+  var id = 'E' + Date.now().toString(36);
+  var link = location.origin + location.pathname + '?entry='+id+'&t='+encodeURIComponent(t)+'&a='+encodeURIComponent(_acN());
+  var msg = '🏆 *'+t+'*\n\nيرجى تسجيل بيانات اللاعب عبر الرابط (الاسم الثلاثي + سنة الميلاد + جواز السفر أو شهادة الميلاد):\n'+link;
+  document.getElementById('ev_out').innerHTML =
+    '<div style="margin-top:10px;background:#f0fdf4;border-radius:10px;padding:10px;font-size:11px;word-break:break-all;direction:ltr;text-align:left;">'+esc(link)+'</div>'+
+    '<div style="display:flex;gap:6px;margin-top:8px;">'+
+    '<button onclick="copyText(\''+esc(link)+'\')" style="flex:1;background:#64748b;color:#fff;border:none;border-radius:8px;padding:9px;font-weight:800;font-family:Cairo,sans-serif;cursor:pointer;">🔗 نسخ الرابط</button>'+
+    '<a href="https://wa.me/?text='+encodeURIComponent(msg)+'" target="_blank" style="flex:1;background:#25d366;color:#fff;border-radius:8px;padding:9px;font-weight:800;text-align:center;text-decoration:none;">واتساب</a></div>'+
+    '<div style="font-size:11px;color:#64748b;margin-top:6px;">يظهر المشاركون هنا بعد أول تسجيل.</div>';
+}
+
+function copyText(t){ (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function(){ alert('✅ تم النسخ'); }).catch(function(){ prompt('انسخ:', t); }); }
+
+function copyEntryList(eid){
+  var items = (window._entryRows||[]).filter(function(r){ return r.eid === eid; });
+  copyText(items.map(function(r,i){ return (i+1)+'. '+r.name+' — '+r.year; }).join('\n'));
+}
+
+function viewEntryDoc(row, btn){
+  btn.disabled = true;
+  _gasPrivate({action:'entryDoc', row:row}).then(function(res){
+    btn.disabled = false;
+    if(!res || !res.ok){ alert((res && res.msg) || 'تعذّر فتح الملف'); return; }
+    _showBlobOverlay(res);
+  });
+}
+
+function _showBlobOverlay(res){
+  var bytes = Uint8Array.from(atob(res.data), function(c){ return c.charCodeAt(0); });
+  var url = URL.createObjectURL(new Blob([bytes], {type: res.mime}));
+  var ov = document.createElement('div');
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:10000;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;gap:12px;';
+  var close = function(){ URL.revokeObjectURL(url); ov.remove(); };
+  ov.onclick = function(e){ if(e.target === ov) close(); };
+  ov.innerHTML = (/^image\//.test(res.mime) ? '<img src="'+url+'" style="max-width:100%;max-height:75vh;border-radius:10px;background:#fff;">'
+      : '<a href="'+url+'" target="_blank" style="background:#fff;color:#0f172a;border-radius:10px;padding:14px 22px;font-weight:800;text-decoration:none;">📄 فتح ملف PDF</a>')+
+    '<button style="background:#fff;border:none;border-radius:10px;padding:10px 26px;font-weight:800;font-family:Cairo,sans-serif;cursor:pointer;">إغلاق</button>';
+  ov.lastChild.onclick = close;
+  document.body.appendChild(ov);
+}
+
 function viewPlayerDoc(pid, field, btn){
   if(btn){ btn.disabled = true; btn.textContent = '...'; }
   _gasPrivate({action:'docView', pid:pid, field:field}).then(function(res){
