@@ -10106,6 +10106,21 @@ function _textPageJpeg(title, sub, lines){
   return u;
 }
 
+// شريط الاسم الذي يعلو كل مرفق
+function _headerJpeg(name, sub, title){
+  var W = 1240, H = 170, c = document.createElement('canvas'); c.width = W; c.height = H;
+  var x = c.getContext('2d'); x.fillStyle = '#0f172a'; x.fillRect(0,0,W,H);
+  x.fillStyle = '#d4af37'; x.fillRect(0,H-6,W,6);
+  x.direction = 'rtl'; x.textAlign = 'right';
+  x.fillStyle = '#fff'; x.font = '900 54px Cairo, Tahoma, sans-serif'; x.fillText(name, W-50, 72);
+  x.fillStyle = '#d4af37'; x.font = '600 30px Cairo, Tahoma, sans-serif'; x.fillText(sub, W-50, 124);
+  x.textAlign = 'left'; x.direction = 'ltr'; x.fillStyle = 'rgba(255,255,255,.6)'; x.font = '600 26px Cairo, Tahoma, sans-serif';
+  x.direction = 'rtl'; x.fillText(title, 50, 72);
+  var b = atob(c.toDataURL('image/jpeg', 0.92).split(',')[1]), u = new Uint8Array(b.length);
+  for(var i=0;i<b.length;i++) u[i] = b.charCodeAt(i);
+  return u;
+}
+
 function _saveOrSharePdf(bytes, filename){
   var blob = new Blob([bytes], {type:'application/pdf'});
   var file = null; try{ file = new File([blob], filename, {type:'application/pdf'}); }catch(e){}
@@ -10169,17 +10184,23 @@ function entryDocsPdf(eid, btn){
         return _gasPrivate({action:'entryDoc', row:r.row}).then(function(res){
           if(!res || !res.ok) throw new Error('doc');
           var bytes = _b64ToBytes(res.data);
-          // صفحة عنوان لكل مشارك بالاسم والسنة
-          return doc.embedJpg(_textPageJpeg(r.name, 'مواليد '+r.year+(r.shirt?'  ·  قميص '+r.shirt:'')+(r.idNo?'  ·  هوية '+r.idNo:''), [{text:r.title, head:true}, {text:'المرفق في الصفحة التالية'}])).then(function(img){
-            var cp = doc.addPage([595.28, 841.89]); cp.drawImage(img, {x:0, y:0, width:595.28, height:841.89});
+          // الاسم في أعلى الصفحة وتحته البطاقة/الهوية في الصفحة نفسها
+          var sub = 'مواليد '+r.year+(r.shirt?'  ·  قميص '+r.shirt:'')+(r.idNo?'  ·  هوية '+r.idNo:'');
+          return doc.embedJpg(_headerJpeg((i+1)+'. '+r.name, sub, r.title)).then(function(hd){
+            var PW = 595.28, PH = 841.89, HH = PW * 170 / 1240, AW = PW - 40, AH = PH - HH - 40;
+            function page(drawFn){
+              var pg = doc.addPage([PW, PH]);
+              pg.drawImage(hd, {x:0, y:PH-HH, width:PW, height:HH});
+              drawFn(pg);
+            }
+            function fit(w, h){ var k = Math.min(AW/w, AH/h, 1); return {w:w*k, h:h*k, x:(PW-w*k)/2, y:(PH-HH-20) - h*k}; }
             if(res.mime === 'application/pdf'){
-              return PL.PDFDocument.load(bytes, {ignoreEncryption:true}).then(function(src){
-                return doc.copyPages(src, src.getPageIndices()).then(function(pgs){ pgs.forEach(function(p){ doc.addPage(p); }); });
+              return PL.PDFDocument.load(bytes, {ignoreEncryption:true}).then(function(src){ return doc.embedPdf(src, src.getPageIndices()); }).then(function(emb){
+                emb.forEach(function(ep){ var f = fit(ep.width, ep.height); page(function(pg){ pg.drawPage(ep, {x:f.x, y:f.y, width:f.w, height:f.h}); }); });
               });
             }
             return _imageToJpegBytes(bytes, res.mime).then(function(jb){ return doc.embedJpg(jb); }).then(function(im){
-              var s = Math.min(555/im.width, 800/im.height, 1), w = im.width*s, h = im.height*s;
-              var pg = doc.addPage([595.28, 841.89]); pg.drawImage(im, {x:(595.28-w)/2, y:(841.89-h)/2, width:w, height:h});
+              var f = fit(im.width, im.height); page(function(pg){ pg.drawImage(im, {x:f.x, y:f.y, width:f.w, height:f.h}); });
             });
           });
         }).catch(function(){ failed.push(r.name); });
@@ -10189,7 +10210,7 @@ function entryDocsPdf(eid, btn){
   }).then(function(bytes){
     if(failed.length) alert('تعذّر إضافة مرفق: '+failed.join('، '));
     return _saveOrSharePdf(bytes, 'مرفقات-'+items[0].title+'.pdf');
-  }).catch(function(){ alert('تعذّر إنشاء الملف'); })
+  }).catch(function(e){ console.error(e); alert('تعذّر إنشاء الملف'); })
     .then(function(){ btn.disabled = false; btn.textContent = old; });
 }
 
