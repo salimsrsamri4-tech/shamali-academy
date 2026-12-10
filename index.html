@@ -8641,7 +8641,6 @@ function showRegStep4(){
 
 function submitTournReg(){
   showL(true);
-  clearRegProgress(window._tournamentId);
   var t = _currentTournament;
   var tid = window._tournamentId;
   var regId = _regData.regId || window._currentRegId || ('REG-'+Date.now());
@@ -8668,6 +8667,10 @@ function submitTournReg(){
     var photoB64s = res[0];
     var logoB64   = res[1];
     var docIds    = res[2];
+    // الوثيقة إلزامية: لا يُحفظ التسجيل إذا فشل رفع أي وثيقة
+    var failed = [];
+    _regData.players.forEach(function(p, i){ if(p.docB64 && !docIds[i]) failed.push(p.name); });
+    if(failed.length){ var err = new Error('doc'); err.docFail = failed; throw err; }
     var rows = _regData.players.map(function(p, i){
       return {
         'معرف التسجيل': regId,
@@ -8698,9 +8701,14 @@ function submitTournReg(){
 
     return apiAppend('لاعبو البطولة', rows);
   }).then(function(){
+    clearRegProgress(window._tournamentId);
     showL(false);
     showCardsPage();
-  }).catch(function(e){ showL(false); console.error(e); alert('حدث خطأ، حاول مجدداً'); });
+  }).catch(function(e){
+    showL(false); console.error(e);
+    if(e && e.docFail) alert('تعذّر رفع وثيقة: ' + e.docFail.join('، ') + '\nبياناتك محفوظة، اضغط إرسال مرة أخرى');
+    else alert('حدث خطأ، حاول مجدداً');
+  });
 }
 
 // مفتاح localStorage فريد لكل لاعب بالاسم
@@ -10330,6 +10338,7 @@ function submitParentReg(tid, acid, acadName){
       var r=new FileReader(); r.onload=function(e){ res(dataURLtoBlob(e.target.result)); }; r.readAsDataURL(docFile[0]);
     }).then(function(b){ return uploadFileBlob(b,'parent_doc_'+Date.now()); })
   ]).then(function(ids){
+    if(!ids[0] || !ids[1]){ var err = new Error('doc'); err.docFail = true; throw err; }
     return apiAppend('طلبات اللاعبين',{
       'معرف الطلب': 'PR-'+Date.now(),
       'معرف التسجيل': acid,
@@ -10361,7 +10370,7 @@ function submitParentReg(tid, acid, acadName){
   }).catch(function(e){
     showL(false);
     window._submittingParent = false;
-    alert('حدث خطأ، حاول مجدداً');
+    alert(e && e.docFail ? 'تعذّر رفع الصورة أو الوثيقة، تأكد من الاتصال وحاول مرة أخرى' : 'حدث خطأ، حاول مجدداً');
   });
 }
 
