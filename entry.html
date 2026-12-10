@@ -95,6 +95,7 @@ footer a{color:#16a34a;text-decoration:none;font-weight:700;}
     <div class="hero-icon">🏆</div>
     <div class="hero-title">تسجيل المشاركين في <span id="tTitle">البطولة</span></div>
     <div class="hero-sub">سجّل الاسم الثلاثي وسنة الميلاد وأرفق جواز السفر أو شهادة الميلاد. يستغرق دقيقة واحدة.</div>
+    <div class="hero-tags" id="tags"></div>
   </div>
 </div>
 <div class="wrap">
@@ -106,6 +107,7 @@ footer a{color:#16a34a;text-decoration:none;font-weight:700;}
     <div class="fld">
       <label class="lbl"><i class="fas fa-cake-candles"></i> سنة الميلاد <span class="req">*</span></label>
       <input id="pYear" type="text" inputmode="numeric" maxlength="4" class="inp" placeholder="مثال: 2015">
+      <div class="hint" id="yearHint" style="display:none"></div>
     </div>
     <div class="fld">
       <label class="lbl"><i class="fas fa-id-card"></i> رقم الهوية / البطاقة الشخصية <span style="color:#94a3b8;font-weight:600;">(اختياري)</span></label>
@@ -139,6 +141,19 @@ document.getElementById('tTitle').textContent = E.title || 'البطولة';
 if(E.acad) document.getElementById('acadName').textContent = E.acad;
 if(E.title) document.title = 'تسجيل المشاركين - ' + E.title;
 if(!E.id || !E.title){ document.getElementById('box').innerHTML = '<div class="al al-err">الرابط غير صحيح، اطلب رابطاً جديداً من الأكاديمية.</div>'; }
+E.cats = (q.get('c')||'').substring(0,80);
+var allowed = [];
+(function(){
+  if(!E.cats) return;
+  var t = E.cats.replace(/[٠-٩]/g,function(d){return d.charCodeAt(0)-1632;});
+  (t.match(/(\d{4})\s*[-–—]\s*(\d{4})/g)||[]).forEach(function(m){ var p=m.split(/[-–—]/).map(function(x){return +x.trim();}); for(var y=Math.min(p[0],p[1]);y<=Math.max(p[0],p[1])&&y-p[0]<30;y++) if(allowed.indexOf(y)<0) allowed.push(y); });
+  (t.replace(/(\d{4})\s*[-–—]\s*(\d{4})/g,' ').match(/\d{4}/g)||[]).forEach(function(m){ if(allowed.indexOf(+m)<0) allowed.push(+m); });
+  allowed.sort();
+  document.getElementById('tags').innerHTML = E.cats.split(/[،,|\n]/).filter(function(x){return x.trim();}).map(function(x){ return '<span class="hero-tag">🎂 '+x.trim().replace(/[<>&]/g,'')+'</span>'; }).join('');
+  if(allowed.length){
+    var h=document.getElementById('yearHint'); h.style.display='block'; h.textContent='سنوات الميلاد المقبولة: '+allowed.join('، ');
+  }
+})();
 var busy = false;
 function clearFile(){ var f=document.getElementById('pFile'); f.value=''; document.getElementById('prev').classList.remove('show'); document.getElementById('uplBox').style.display='block'; }
 function onFile(inp){
@@ -160,13 +175,14 @@ function send(){
   var f = document.getElementById('pFile').files[0];
   if(name.split(' ').filter(function(w){return w.length>1;}).length<3){ show('al-warn','اكتب الاسم الثلاثي كاملاً'); return; }
   if(!/^\d{4}$/.test(year) || +year<1990 || +year>new Date().getFullYear()){ show('al-warn','سنة الميلاد غير صحيحة'); return; }
+  if(allowed.length && allowed.indexOf(+year)<0){ show('al-warn','سنة الميلاد خارج فئات هذه البطولة: '+allowed.join('، ')); return; }
   if(!f){ show('al-warn','أرفق جواز السفر أو شهادة الميلاد'); return; }
   var img = /^image\//.test(f.type);
   if(!img && f.type!=='application/pdf'){ show('al-warn','اختر صورة أو ملف PDF'); return; }
   if(f.size>8*1024*1024){ show('al-warn','حجم الملف كبير (الحد 8MB)'); return; }
   busy=true; var b=document.getElementById('send'); b.disabled=true; b.textContent='جاري الإرسال...'; show('al-ok','');document.getElementById('msg').style.display='none';
   toData(f).then(function(d){ return img ? shrink(d) : d; }).then(function(d){
-    return fetch(GAS,{method:'POST',body:JSON.stringify({action:'entrySubmit',eid:E.id,title:E.title,acad:E.acad,name:name,year:year,phone:phone,idNo:idNo,shirt:shirt,fileData:d})}).then(function(r){return r.json();});
+    return fetch(GAS,{method:'POST',body:JSON.stringify({action:'entrySubmit',eid:E.id,title:E.title,cats:E.cats,acad:E.acad,name:name,year:year,phone:phone,idNo:idNo,shirt:shirt,fileData:d})}).then(function(r){return r.json();});
   }).then(function(res){
     busy=false; b.disabled=false; b.innerHTML='<i class="fas fa-paper-plane"></i> إرسال';
     var m=document.getElementById('msg'); m.style.display='block';
