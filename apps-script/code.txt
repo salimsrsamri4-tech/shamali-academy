@@ -251,6 +251,10 @@ function doPost(e) {
     try { return _entrySubmit(body); }
     catch (err) { return _docReply(false, 'خطأ في الخادم: ' + String(err && err.message || err)); }
   }
+  if (action === 'entryUpdate' || action === 'entryDelete') {
+    try { return _entryEdit(action, body); }
+    catch (err) { return _docReply(false, 'خطأ في الخادم: ' + String(err && err.message || err)); }
+  }
   if (action === 'attachDoc') {
     try { return _attachDoc(body); }
     catch (err) { return _docReply(false, 'خطأ في الخادم: ' + String(err && err.message || err)); }
@@ -657,4 +661,29 @@ function _entryDoc(p) {
     var blob = DriveApp.getFileById(id).getBlob();
     return _docReply(true, '', {mime: blob.getContentType(), data: Utilities.base64Encode(blob.getBytes())});
   } catch (e) { return _docReply(false, 'تعذّر فتح الملف'); }
+}
+
+// تعديل أو حذف مشارك (للإدارة فقط). يتحقق أن الصف ما زال لنفس المشارك قبل التنفيذ.
+function _entryEdit(action, body) {
+  var s = _entryAdmin({token: body.token});
+  if (!s) return _docReply(false, 'صلاحية المدير مطلوبة');
+  var n = parseInt(body.row, 10), hit = null;
+  _entryRows(s).forEach(function(r) { if (r.row === n) hit = r; });
+  if (!hit || String(hit['معرف الرابط']) !== String(body.eid) || String(hit['الاسم الثلاثي']) !== String(body.oldName))
+    return _docReply(false, 'تغيّرت القائمة، حدّث الصفحة وأعد المحاولة');
+  var sh = SpreadsheetApp.openById(SPREADSHEET_ID).getSheetByName(ENTRY_SHEET);
+  if (action === 'entryDelete') {
+    var id = _driveId(hit['المرفق']);
+    if (id) { try { DriveApp.getFileById(id).setTrashed(true); } catch (e) {} }
+    sh.deleteRow(n);
+    return _docReply(true, '');
+  }
+  var name = _entryText(body.name, 80), year = String(body.year || '').trim(), y = parseInt(year, 10);
+  if (name.split(' ').filter(function(w) { return w.length > 1; }).length < 3) return _docReply(false, 'اكتب الاسم الثلاثي كاملاً');
+  if (!/^\d{4}$/.test(year) || y < 1990 || y > new Date().getFullYear()) return _docReply(false, 'سنة الميلاد غير صحيحة');
+  var h = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0];
+  function put(col, v) { var c = h.indexOf(col); if (c > -1) sh.getRange(n, c + 1).setValue(v); }
+  put('الاسم الثلاثي', name); put('سنة الميلاد', year);
+  put('رقم الهوية', _entryText(body.idNo, 30)); put('رقم القميص', _digits(body.shirt).substring(0, 3));
+  return _docReply(true, '');
 }

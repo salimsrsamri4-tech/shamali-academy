@@ -10004,10 +10004,15 @@ function renderEntries(){
         '<div style="display:flex;gap:6px;margin-bottom:8px;">'+
           '<button onclick="copyEntryList(\''+esc(g.eid)+'\')" style="flex:1;background:#1e3a5f;color:#fff;border:none;border-radius:8px;padding:8px;font-size:11px;font-weight:800;font-family:Cairo,sans-serif;cursor:pointer;">📋 نسخ القائمة</button>'+
           '<button onclick="copyText(\''+esc(link)+'\')" style="flex:1;background:#64748b;color:#fff;border:none;border-radius:8px;padding:8px;font-size:11px;font-weight:800;font-family:Cairo,sans-serif;cursor:pointer;">🔗 نسخ الرابط</button></div>'+
+        '<div style="display:flex;gap:6px;margin-bottom:8px;">'+
+          '<button onclick="entryListPdf(\''+esc(g.eid)+'\',this)" style="flex:1;background:#b81d22;color:#fff;border:none;border-radius:8px;padding:8px;font-size:11px;font-weight:800;font-family:Cairo,sans-serif;cursor:pointer;">📄 القائمة PDF</button>'+
+          '<button onclick="entryDocsPdf(\''+esc(g.eid)+'\',this)" style="flex:1;background:#7c3aed;color:#fff;border:none;border-radius:8px;padding:8px;font-size:11px;font-weight:800;font-family:Cairo,sans-serif;cursor:pointer;">📎 كل المرفقات PDF</button></div>'+
         g.items.map(function(r,i){
           return '<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid #f1f5f9;font-size:12px;">'+
             '<div style="flex:1;"><b>'+(i+1)+'. '+esc(r.name)+'</b><div style="color:#64748b;font-size:11px;">'+esc(r.year)+(r.shirt?' · قميص '+esc(r.shirt):'')+(r.idNo?' · هوية '+esc(r.idNo):'')+(r.phone?' · '+esc(r.phone):'')+'</div></div>'+
-            (r.has?'<button onclick="viewEntryDoc('+r.row+',this)" style="background:none;border:none;color:#2563eb;font-weight:800;font-family:Cairo,sans-serif;cursor:pointer;">عرض المرفق</button>':'<span style="color:#c2410c;">بلا مرفق</span>')+
+            (r.has?'<button onclick="viewEntryDoc('+r.row+',this)" style="background:none;border:none;color:#2563eb;font-weight:800;font-family:Cairo,sans-serif;cursor:pointer;">المرفق</button>':'<span style="color:#c2410c;">بلا مرفق</span>')+
+            '<button onclick="editEntry('+r.row+')" title="تعديل" style="background:none;border:none;font-size:15px;cursor:pointer;">✏️</button>'+
+            '<button onclick="deleteEntry('+r.row+')" title="حذف" style="background:none;border:none;font-size:15px;cursor:pointer;">🗑️</button>'+
           '</div>';
         }).join('')+'</div>';
     });
@@ -10029,6 +10034,163 @@ function makeEntryLink(){
     '<button onclick="copyText(\''+esc(link)+'\')" style="flex:1;background:#64748b;color:#fff;border:none;border-radius:8px;padding:9px;font-weight:800;font-family:Cairo,sans-serif;cursor:pointer;">🔗 نسخ الرابط</button>'+
     '<a href="https://wa.me/?text='+encodeURIComponent(msg)+'" target="_blank" style="flex:1;background:#25d366;color:#fff;border-radius:8px;padding:9px;font-weight:800;text-align:center;text-decoration:none;">واتساب</a></div>'+
     '<div style="font-size:11px;color:#64748b;margin-top:6px;">يظهر المشاركون هنا بعد أول تسجيل.</div>';
+}
+
+function _entryByRow(row){ return (window._entryRows||[]).find(function(r){ return r.row === row; }); }
+function _entryPost(o){
+  o.token = _authToken();
+  return fetch(PLATFORM.CENTRAL_GAS, {method:'POST', body: JSON.stringify(o)}).then(function(r){ return r.json(); });
+}
+
+function deleteEntry(row){
+  var r = _entryByRow(row); if(!r) return;
+  if(!confirm('حذف «'+r.name+'» مع مرفقه نهائياً؟')) return;
+  showL(true);
+  _entryPost({action:'entryDelete', row:row, eid:r.eid, oldName:r.name}).then(function(res){
+    showL(false);
+    if(res && res.ok) renderEntries(); else alert((res && res.msg) || 'تعذّر الحذف');
+  }).catch(function(){ showL(false); alert('خطأ في الاتصال'); });
+}
+
+function editEntry(row){
+  var r = _entryByRow(row); if(!r) return;
+  var ov = document.createElement('div');
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;';
+  ov.innerHTML = '<div style="background:#fff;border-radius:16px;padding:18px;width:100%;max-width:380px;direction:rtl;font-family:Cairo,sans-serif;display:flex;flex-direction:column;gap:10px;">'+
+    '<div style="font-size:15px;font-weight:900;">✏️ تعديل المشارك</div>'+
+    '<div><label class="lbl">الاسم الثلاثي</label><input class="inp" id="ee_name" value="'+esc(r.name)+'"></div>'+
+    '<div><label class="lbl">سنة الميلاد</label><input class="inp" id="ee_year" inputmode="numeric" maxlength="4" value="'+esc(r.year)+'"></div>'+
+    '<div><label class="lbl">رقم الهوية</label><input class="inp" id="ee_id" value="'+esc(r.idNo||'')+'"></div>'+
+    '<div><label class="lbl">رقم القميص</label><input class="inp" id="ee_shirt" inputmode="numeric" maxlength="3" value="'+esc(r.shirt||'')+'"></div>'+
+    '<div style="display:flex;gap:8px;"><button id="ee_save" style="flex:1;background:#b81d22;color:#fff;border:none;border-radius:10px;padding:11px;font-weight:900;font-family:Cairo,sans-serif;cursor:pointer;">حفظ</button>'+
+    '<button id="ee_cancel" style="padding:11px 18px;background:#f1f5f9;border:none;border-radius:10px;font-weight:800;font-family:Cairo,sans-serif;cursor:pointer;">إلغاء</button></div></div>';
+  document.body.appendChild(ov);
+  ov.querySelector('#ee_cancel').onclick = function(){ ov.remove(); };
+  ov.querySelector('#ee_save').onclick = function(){
+    var b = this; b.disabled = true;
+    _entryPost({action:'entryUpdate', row:row, eid:r.eid, oldName:r.name,
+      name:ov.querySelector('#ee_name').value, year:ov.querySelector('#ee_year').value,
+      idNo:ov.querySelector('#ee_id').value, shirt:ov.querySelector('#ee_shirt').value}).then(function(res){
+      if(res && res.ok){ ov.remove(); renderEntries(); } else { b.disabled = false; alert((res && res.msg) || 'تعذّر الحفظ'); }
+    }).catch(function(){ b.disabled = false; alert('خطأ في الاتصال'); });
+  };
+}
+
+// ---- ملفات PDF: القائمة، وجميع المرفقات في ملف واحد ----
+function _loadPdfLib(){
+  if(window.PDFLib) return Promise.resolve();
+  return new Promise(function(res, rej){
+    var s = document.createElement('script');
+    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js';
+    s.onload = res; s.onerror = function(){ rej(new Error('pdf-lib')); };
+    document.head.appendChild(s);
+  });
+}
+
+// صفحة A4 مرسومة بالـ canvas (يدعم العربية): تعيد JPEG كـ Uint8Array
+function _textPageJpeg(title, sub, lines){
+  var W = 1240, H = 1754, c = document.createElement('canvas'); c.width = W; c.height = H;
+  var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0,0,W,H);
+  x.direction = 'rtl'; x.textAlign = 'right'; x.fillStyle = '#0f172a';
+  x.font = '900 54px Cairo, Tahoma, sans-serif'; x.fillText(title, W-90, 150);
+  x.font = '600 30px Cairo, Tahoma, sans-serif'; x.fillStyle = '#64748b'; x.fillText(sub, W-90, 205);
+  var y = 290;
+  lines.forEach(function(l){
+    x.fillStyle = l.head ? '#b81d22' : '#0f172a'; x.font = (l.head ? '800' : '600') + ' 34px Cairo, Tahoma, sans-serif';
+    x.fillText(l.text, W-90, y);
+    if(l.sub){ x.font = '500 26px Cairo, Tahoma, sans-serif'; x.fillStyle = '#64748b'; x.fillText(l.sub, W-90, y+38); y += 38; }
+    y += 62;
+  });
+  var b = atob(c.toDataURL('image/jpeg', 0.92).split(',')[1]), u = new Uint8Array(b.length);
+  for(var i=0;i<b.length;i++) u[i] = b.charCodeAt(i);
+  return u;
+}
+
+function _saveOrSharePdf(bytes, filename){
+  var blob = new Blob([bytes], {type:'application/pdf'});
+  var file = null; try{ file = new File([blob], filename, {type:'application/pdf'}); }catch(e){}
+  if(file && navigator.canShare && navigator.canShare({files:[file]})){
+    return navigator.share({files:[file], title: filename}).catch(function(){ _downloadBlob(blob, filename); });
+  }
+  _downloadBlob(blob, filename); return Promise.resolve();
+}
+function _downloadBlob(blob, name){
+  var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+}
+
+function entryListPdf(eid, btn){
+  var items = (window._entryRows||[]).filter(function(r){ return r.eid === eid; });
+  if(!items.length) return;
+  var old = btn.textContent; btn.disabled = true; btn.textContent = '...';
+  Promise.all([_loadPdfLib(), document.fonts && document.fonts.load ? document.fonts.load('800 30px Cairo') : 0]).then(function(){
+    var PL = window.PDFLib, per = 18, pages = Math.ceil(items.length / per);
+    return PL.PDFDocument.create().then(function(doc){
+      var chain = Promise.resolve();
+      for(let p=0; p<pages; p++){ chain = chain.then(function(){
+        var chunk = items.slice(p*per, (p+1)*per);
+        var lines = chunk.map(function(r,i){
+          return {text:(p*per+i+1)+'.  '+r.name, sub:'مواليد '+r.year+(r.shirt?'  ·  قميص '+r.shirt:'')+(r.idNo?'  ·  هوية '+r.idNo:'')};
+        });
+        return doc.embedJpg(_textPageJpeg(items[0].title, (items[0].acad||'')+'  ·  '+items.length+' مشارك'+(pages>1?'  ·  صفحة '+(p+1)+'/'+pages:''), lines)).then(function(img){
+          var pg = doc.addPage([595.28, 841.89]); pg.drawImage(img, {x:0, y:0, width:595.28, height:841.89});
+        });
+      }); }
+      return chain.then(function(){ return doc.save(); });
+    });
+  }).then(function(bytes){ return _saveOrSharePdf(bytes, 'قائمة-'+items[0].title+'.pdf'); })
+    .catch(function(){ alert('تعذّر إنشاء الملف'); })
+    .then(function(){ btn.disabled = false; btn.textContent = old; });
+}
+
+function _b64ToBytes(b64){ var b = atob(b64), u = new Uint8Array(b.length); for(var i=0;i<b.length;i++) u[i] = b.charCodeAt(i); return u; }
+function _imageToJpegBytes(bytes, mime){
+  return new Promise(function(res, rej){
+    var url = URL.createObjectURL(new Blob([bytes], {type:mime})), im = new Image();
+    im.onload = function(){ var c = document.createElement('canvas'); c.width = im.width; c.height = im.height;
+      var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0,0,c.width,c.height); x.drawImage(im,0,0);
+      URL.revokeObjectURL(url); res(_b64ToBytes(c.toDataURL('image/jpeg', 0.85).split(',')[1])); };
+    im.onerror = function(){ URL.revokeObjectURL(url); rej(new Error('img')); };
+    im.src = url;
+  });
+}
+
+function entryDocsPdf(eid, btn){
+  var items = (window._entryRows||[]).filter(function(r){ return r.eid === eid && r.has; });
+  if(!items.length){ alert('لا توجد مرفقات'); return; }
+  var old = btn.textContent; btn.disabled = true;
+  var failed = [];
+  _loadPdfLib().then(function(){ return document.fonts && document.fonts.load ? document.fonts.load('800 30px Cairo') : 0; }).then(function(){
+    var PL = window.PDFLib;
+    return PL.PDFDocument.create().then(function(doc){
+      var chain = Promise.resolve();
+      items.forEach(function(r, i){ chain = chain.then(function(){
+        btn.textContent = (i+1)+' / '+items.length;
+        return _gasPrivate({action:'entryDoc', row:r.row}).then(function(res){
+          if(!res || !res.ok) throw new Error('doc');
+          var bytes = _b64ToBytes(res.data);
+          // صفحة عنوان لكل مشارك بالاسم والسنة
+          return doc.embedJpg(_textPageJpeg(r.name, 'مواليد '+r.year+(r.shirt?'  ·  قميص '+r.shirt:'')+(r.idNo?'  ·  هوية '+r.idNo:''), [{text:r.title, head:true}, {text:'المرفق في الصفحة التالية'}])).then(function(img){
+            var cp = doc.addPage([595.28, 841.89]); cp.drawImage(img, {x:0, y:0, width:595.28, height:841.89});
+            if(res.mime === 'application/pdf'){
+              return PL.PDFDocument.load(bytes, {ignoreEncryption:true}).then(function(src){
+                return doc.copyPages(src, src.getPageIndices()).then(function(pgs){ pgs.forEach(function(p){ doc.addPage(p); }); });
+              });
+            }
+            return _imageToJpegBytes(bytes, res.mime).then(function(jb){ return doc.embedJpg(jb); }).then(function(im){
+              var s = Math.min(555/im.width, 800/im.height, 1), w = im.width*s, h = im.height*s;
+              var pg = doc.addPage([595.28, 841.89]); pg.drawImage(im, {x:(595.28-w)/2, y:(841.89-h)/2, width:w, height:h});
+            });
+          });
+        }).catch(function(){ failed.push(r.name); });
+      }); });
+      return chain.then(function(){ return doc.save(); });
+    });
+  }).then(function(bytes){
+    if(failed.length) alert('تعذّر إضافة مرفق: '+failed.join('، '));
+    return _saveOrSharePdf(bytes, 'مرفقات-'+items[0].title+'.pdf');
+  }).catch(function(){ alert('تعذّر إنشاء الملف'); })
+    .then(function(){ btn.disabled = false; btn.textContent = old; });
 }
 
 function copyText(t){ (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function(){ alert('✅ تم النسخ'); }).catch(function(){ prompt('انسخ:', t); }); }
